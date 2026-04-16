@@ -1195,18 +1195,23 @@ from .base import ASRBackend, Segment, TranscriptionResult, Word, segments_from_
 
 PARAKEET_FUNCTION_ID = "71203149-d3b7-4460-8231-1be2543a1fca"
 
-# Paste from api/asr/_parakeet_probe_notes.md. Use ISO codes as returned by
-# Riva (e.g., "en-US"); Parakeet also accepts "multi" as a sentinel for
-# language auto-detect. If the probe couldn't enumerate, use the 25-language
-# NVIDIA card listing.
+# Probe (2026-04-17) confirmed only "en-US" because we lacked multilingual
+# samples, but the NVCF function-id targets Parakeet-TDT-0.6B-v3 multilingual.
+# Seed from NVIDIA's published 25-language list plus "multi" for auto-detect.
+# UI filters against this exact set; if a user-selected code isn't here,
+# api/main.py falls back to Whisper (Task A5).
 PARAKEET_LANGUAGES: list[str] = [
     "multi",
-    # <FILL FROM PROBE / model card>
+    "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-BR", "pt-PT",
+    "nl-NL", "pl-PL", "ru-RU", "uk-UA", "cs-CZ", "sk-SK", "sv-SE",
+    "da-DK", "nb-NO", "fi-FI", "el-GR", "hu-HU", "ro-RO", "bg-BG",
+    "hr-HR", "et-EE", "lv-LV", "lt-LT", "mt-MT",
 ]
 
-# Set from probe. True only if a known 2-speaker conversation produced distinct
-# speaker_tag values when diarization was enabled.
-PARAKEET_SUPPORTS_DIARIZATION: bool = True  # <FLIP TO False IF PROBE FAILED>
+# Probe was inconclusive (no 2-speaker clip locally). Default to True; Task
+# A11 validates with a real conversation clip and flips to False if Parakeet
+# ignores SpeakerDiarizationConfig.
+PARAKEET_SUPPORTS_DIARIZATION: bool = True
 
 
 class ParakeetBackend:
@@ -1293,6 +1298,9 @@ class ParakeetBackend:
 
         response = self._svc().offline_recognize(audio_bytes, config)
 
+        # Parakeet exposes language_code on WordInfo (NOT on the result), per
+        # the 2026-04-17 probe. We read both — defensive for future model
+        # changes — and prefer the word-level value.
         detected: str | None = None
         text_parts: list[str] = []
         all_words: list[Word] = []
@@ -1305,6 +1313,9 @@ class ParakeetBackend:
             alt = result.alternatives[0]
             text_parts.append(alt.transcript)
             for w in alt.words:
+                wlang = getattr(w, "language_code", "") or ""
+                if wlang and not detected:
+                    detected = wlang
                 tag = getattr(w, "speaker_tag", 0)
                 speaker = f"SPEAKER_{int(tag):02d}" if (diarize and tag is not None) else None
                 all_words.append(
@@ -1928,10 +1939,16 @@ export const ASR_MODELS: AsrModel[] = [
     label: "Parakeet multilingual",
     description: "25 languages, word timestamps, diarization",
     supportsWordTimestamps: true,
-    supportsDiarization: true, // FLIP if Task A0 probe showed otherwise
+    supportsDiarization: true, // flip to false if Task A11 finds Parakeet ignores diarization config
     supportsTranslate: false,
-    // Mirror api/asr/parakeet.py PARAKEET_LANGUAGES (ISO codes).
-    languages: ["multi" /* plus ISO codes from the probe / card */],
+    // Mirror api/asr/parakeet.py PARAKEET_LANGUAGES exactly.
+    languages: [
+      "multi",
+      "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-BR", "pt-PT",
+      "nl-NL", "pl-PL", "ru-RU", "uk-UA", "cs-CZ", "sk-SK", "sv-SE",
+      "da-DK", "nb-NO", "fi-FI", "el-GR", "hu-HU", "ro-RO", "bg-BG",
+      "hr-HR", "et-EE", "lv-LV", "lt-LT", "mt-MT",
+    ],
     default: true,
   },
   {
@@ -1950,11 +1967,20 @@ export const ASR_MODELS: AsrModel[] = [
 
 export const LANGUAGE_LABELS: Record<string, string> = {
   multi: "Auto-detect",
+  // short codes (Whisper)
   en: "English", es: "Spanish", fr: "French", de: "German", it: "Italian",
   pt: "Portuguese", pl: "Polish", nl: "Dutch", ru: "Russian", uk: "Ukrainian",
   ja: "Japanese", ko: "Korean", zh: "Chinese", ar: "Arabic", hi: "Hindi",
-  "en-US": "English (US)", "es-US": "Spanish (US)", "fr-FR": "French (FR)",
-  // add any probe-returned codes
+  // locale codes (Parakeet)
+  "en-US": "English", "es-ES": "Spanish", "fr-FR": "French",
+  "de-DE": "German", "it-IT": "Italian", "pt-BR": "Portuguese (BR)",
+  "pt-PT": "Portuguese (PT)", "nl-NL": "Dutch", "pl-PL": "Polish",
+  "ru-RU": "Russian", "uk-UA": "Ukrainian", "cs-CZ": "Czech",
+  "sk-SK": "Slovak", "sv-SE": "Swedish", "da-DK": "Danish",
+  "nb-NO": "Norwegian", "fi-FI": "Finnish", "el-GR": "Greek",
+  "hu-HU": "Hungarian", "ro-RO": "Romanian", "bg-BG": "Bulgarian",
+  "hr-HR": "Croatian", "et-EE": "Estonian", "lv-LV": "Latvian",
+  "lt-LT": "Lithuanian", "mt-MT": "Maltese",
 };
 
 export function getModel(id: string): AsrModel {
@@ -2345,7 +2371,7 @@ Run each in order; save results to `docs/superpowers/specs/2026-04-17-smarter-tr
 | Word timestamps | Upload `storage/samples/sample_long.wav` w/ Parakeet | Every segment has `words.length > 0`, starts monotonic |
 | Russian auto-detect | Upload `storage/samples/russian-clip.wav` w/ Parakeet + `language=multi` | Result `language` is `ru` or `ru-RU` |
 | Click-to-seek precision | Click any word in a Parakeet transcript | Player seeks within 200ms of word's `start` |
-| Diarization | Upload known 2-speaker clip w/ Parakeet + diarize=on | ≥ 2 distinct `speaker` tags on words; segments re-grouped by speaker |
+| Diarization | Upload known 2-speaker clip w/ Parakeet + diarize=on. **Requires a real 2-speaker clip** — the A0 probe could not verify this; if `distinct_speaker_tags` stays `[0]` on a real conversation, flip `PARAKEET_SUPPORTS_DIARIZATION=False` in `api/asr/parakeet.py` and re-run Phase A. | ≥ 2 distinct `speaker` tags on words; segments re-grouped by speaker |
 | Whisper fallback | Upload "Me at the zoo" w/ Whisper selected | Unchanged single-segment behavior, interpolated seek |
 | Parakeet→Whisper auto-fallback | Upload a clip in a language NOT in `PARAKEET_LANGUAGES` w/ Parakeet | `asr_fallback` event; result `asr_model=whisper-large-v3`; `asrFallback=true` in DB |
 
