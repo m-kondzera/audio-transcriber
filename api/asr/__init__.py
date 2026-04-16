@@ -44,3 +44,6 @@ __all__ = [
     "regroup_by_speaker",
     "segments_from_words",
 ]
+
+# Import backends at the end so they can rely on the registry being set up.
+from . import whisper  # noqa: E402, F401
