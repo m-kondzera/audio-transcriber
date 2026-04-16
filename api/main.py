@@ -1,14 +1,13 @@
 """FastAPI server: the ASR pipeline wrapped in SSE endpoints.
 
-Next.js talks to this service over plain HTTP. The client uploads the raw
-source file directly; we normalize, (optionally) chunk, transcribe, diarize,
-align, and stream progress+results back as Server-Sent Events.
-
 Event shapes (JSON in the SSE data field):
 
     {"type": "progress", "stage": "normalize", "pct": 30}
     {"type": "result",   "language": "en", "duration_sec": 123.4,
-                         "segments": [...], "text": "..."}
+                         "segments": [...], "text": "...",
+                         "diarization_available": true|false|null}
+    {"type": "asr_fallback", "from": "parakeet-...", "to": "whisper-...",
+                         "reason": "unsupported_language"}
     {"type": "done"}
     {"type": "error",    "message": "..."}
 """
@@ -25,17 +24,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audio, diarize, settings, youtube
-from .riva_asr import (
-    Segment,
-    TranscriptionResult,
-    Word,
-    transcribe_wav,
-    transcribe_wav_bytes,
-)
+from . import audio, asr, diarize, settings, youtube
+from .asr import Segment, TranscriptionResult, Word
 
 
-app = FastAPI(title="audio-transcriber api", version="0.1.0")
+app = FastAPI(title="audio-transcriber api", version="0.2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -56,7 +49,8 @@ def health() -> dict:
         "ok": True,
         "storage": str(settings.STORAGE_DIR),
         "riva_configured": bool(settings.NVIDIA_API_KEY),
-        "diarization_enabled": settings.DIARIZATION_ENABLED,
+        "asr_models": asr.ids(),
+        "default_asr_model": settings.DEFAULT_ASR_MODEL,
     }
 
 
@@ -66,6 +60,16 @@ class YoutubeBody(BaseModel):
     language: str = "multi"
     translate: bool = False
     diarize: bool = False
+    asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
+
+
+class RunBody(BaseModel):
+    transcript_id: str
+    source_path: str
+    language: str = "multi"
+    translate: bool = False
+    diarize: bool = False
+    asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
 
 
 def _pipeline_stream(
@@ -74,36 +78,45 @@ def _pipeline_stream(
     language: str,
     translate: bool,
     do_diarize: bool,
+    asr_model: str,
     start_stage: str = "normalize",
 ) -> AsyncIterator[bytes]:
-    """Run the full ASR pipeline and emit SSE events.
-
-    Synchronous generator wrapped by FastAPI's StreamingResponse. We keep it
-    sync because riva-client is blocking gRPC; FastAPI will run it in a
-    threadpool.
-    """
-
     def gen():
         try:
+            backend = asr.get(asr_model)
             yield _sse({"type": "progress", "stage": start_stage, "pct": 0})
 
-            # 1) Normalize to mono 16-bit 16 kHz WAV in storage/audio.
+            # 1) Normalize.
             wav_path = settings.AUDIO_DIR / f"{transcript_id}.wav"
             audio.normalize_to_wav(source_path, wav_path)
             yield _sse({"type": "progress", "stage": "normalize", "pct": 100})
 
             duration = audio.probe_duration(wav_path)
 
-            # 2) Transcribe — always chunked (each chunk = one segment with
-            #    chunk-aligned timestamps, since whisper-large-v3 NIM does
-            #    not return word timing).
+            effective_diarize = do_diarize and backend.supports_diarization
+
             all_segments: list[Segment] = []
             all_words: list[Word] = []
             detected_lang: str | None = None
 
-            if audio.should_chunk(duration):
-                # Estimate chunk count for progress reporting (actual yielded
-                # count can differ by one at the tail).
+            # 2) Transcribe. Whisper-style backends still need chunking (NIM has
+            #    no word timestamps → big call is fine; we chunk for reliability).
+            #    Word-timestamp backends (Parakeet) can process the whole file in
+            #    one call and rely on real word timings for segmentation.
+            if backend.supports_word_timestamps:
+                yield _sse({"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1})
+                part = backend.transcribe_path(
+                    wav_path,
+                    language=language,
+                    translate=translate,
+                    diarize=effective_diarize,
+                    offset_sec=0.0,
+                )
+                detected_lang = part.language
+                all_segments.extend(part.segments)
+                for seg in part.segments:
+                    all_words.extend(seg.words)
+            elif audio.should_chunk(duration):
                 total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
                 for i, (chunk_bytes, offset_sec) in enumerate(
                     audio.chunk_wav_to_bytes(wav_path)
@@ -111,17 +124,15 @@ def _pipeline_stream(
                     pct = int(10 + min(i, total - 1) / total * 80)
                     yield _sse(
                         {
-                            "type": "progress",
-                            "stage": "transcribe",
-                            "pct": pct,
-                            "chunk": i + 1,
-                            "chunks": total,
+                            "type": "progress", "stage": "transcribe",
+                            "pct": pct, "chunk": i + 1, "chunks": total,
                         }
                     )
-                    part = transcribe_wav_bytes(
+                    part = backend.transcribe_bytes(
                         chunk_bytes,
                         language=language,
                         translate=translate,
+                        diarize=False,
                         offset_sec=offset_sec,
                     )
                     detected_lang = detected_lang or part.language
@@ -129,28 +140,25 @@ def _pipeline_stream(
                     for seg in part.segments:
                         all_words.extend(seg.words)
             else:
-                yield _sse(
-                    {"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1}
-                )
-                part = transcribe_wav(
+                yield _sse({"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1})
+                part = backend.transcribe_path(
                     wav_path,
                     language=language,
                     translate=translate,
+                    diarize=False,
                     offset_sec=0.0,
                 )
-                detected_lang = detected_lang or part.language
+                detected_lang = part.language
                 all_segments.extend(part.segments)
                 for seg in part.segments:
                     all_words.extend(seg.words)
 
-            # 3) Diarize (optional) — only useful if we have word timestamps.
+            # 3) Diarization: Riva-native for word-timestamp backends; only
+            #    regroup if we have speaker tags on words.
             segments = all_segments
-            if do_diarize and diarize.is_available() and all_words:
+            if effective_diarize and all_words and any(w.speaker for w in all_words):
                 yield _sse({"type": "progress", "stage": "diarize", "pct": 0})
-                turns = diarize.run(wav_path)
-                if turns is not None:
-                    diarize.assign_speakers(all_words, turns)
-                    segments = diarize.regroup_by_speaker(all_words)
+                segments = asr.regroup_by_speaker(all_words)
                 yield _sse({"type": "progress", "stage": "diarize", "pct": 100})
 
             # 4) Emit result.
@@ -165,9 +173,8 @@ def _pipeline_stream(
                 {
                     "type": "result",
                     **result.to_dict(),
-                    "diarization_available": diarize.is_available()
-                    if do_diarize
-                    else None,
+                    "diarization_available": backend.supports_diarization if do_diarize else None,
+                    "asr_model": backend.model_id,
                 }
             )
             yield _sse({"type": "done"})
@@ -178,28 +185,15 @@ def _pipeline_stream(
     return gen()
 
 
-class RunBody(BaseModel):
-    transcript_id: str
-    source_path: str
-    language: str = "multi"
-    translate: bool = False
-    diarize: bool = False
-
-
 @app.post("/transcribe/run")
 def transcribe_run(body: RunBody) -> StreamingResponse:
-    """Run the ASR pipeline against an already-persisted source file.
-
-    Next.js writes the upload to ``storage/source/`` and calls this endpoint
-    with the absolute path; we read directly from disk (both processes share
-    the same STORAGE_DIR in dev).
-    """
     source_path = Path(body.source_path)
     if not source_path.exists():
         raise HTTPException(status_code=404, detail=f"source not found: {source_path}")
     return StreamingResponse(
         _pipeline_stream(
-            source_path, body.transcript_id, body.language, body.translate, body.diarize
+            source_path, body.transcript_id, body.language, body.translate,
+            body.diarize, body.asr_model,
         ),
         media_type="text/event-stream",
     )
@@ -212,8 +206,8 @@ async def transcribe_upload(
     language: str = Form("multi"),
     translate: bool = Form(False),
     do_diarize: bool = Form(False, alias="diarize"),
+    asr_model: str = Form(settings.DEFAULT_ASR_MODEL),
 ) -> StreamingResponse:
-    """Convenience endpoint for direct multipart uploads (e.g. curl, tests)."""
     if not transcript_id:
         raise HTTPException(status_code=400, detail="transcript_id is required")
     suffix = Path(file.filename or "").suffix or ".bin"
@@ -223,7 +217,7 @@ async def transcribe_upload(
             out.write(chunk)
     return StreamingResponse(
         _pipeline_stream(
-            source_path, transcript_id, language, translate, do_diarize
+            source_path, transcript_id, language, translate, do_diarize, asr_model,
         ),
         media_type="text/event-stream",
     )
@@ -234,7 +228,6 @@ def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
     def gen():
         try:
             yield _sse({"type": "progress", "stage": "download", "pct": 0})
-
             last_pct = {"v": 0.0}
 
             def on_progress(pct: float) -> None:
@@ -245,21 +238,14 @@ def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
             )
             yield _sse(
                 {
-                    "type": "progress",
-                    "stage": "download",
-                    "pct": int(last_pct["v"]) or 100,
-                    "title": title,
+                    "type": "progress", "stage": "download",
+                    "pct": int(last_pct["v"]) or 100, "title": title,
                     "duration_hint": duration,
                 }
             )
-
             yield from _pipeline_stream(
-                source_path,
-                body.transcript_id,
-                body.language,
-                body.translate,
-                body.diarize,
-                start_stage="normalize",
+                source_path, body.transcript_id, body.language, body.translate,
+                body.diarize, body.asr_model, start_stage="normalize",
             )
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()

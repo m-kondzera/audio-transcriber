@@ -41,6 +41,8 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 
+DEFAULT_ASR_MODEL = os.getenv("DEFAULT_ASR_MODEL", "whisper-large-v3").strip()
+
 # Whisper NIM returns one transcript per offline_recognize call without
 # word-level timestamps, so we chunk aggressively: each chunk becomes one
 # segment with chunk-aligned timestamps. 60s gives ~1 click-to-seek point per
