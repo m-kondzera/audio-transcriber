@@ -1,41 +1,65 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UploadCloud, Link as LinkIcon, Loader2 } from "lucide-react";
+import { ASR_MODELS, DEFAULT_MODEL_ID, LANGUAGE_LABELS, getModel } from "@/lib/asr-catalog";
 
 type Mode = "upload" | "youtube";
 
-const LANGUAGES: { code: string; label: string }[] = [
-  { code: "multi", label: "Auto-detect" },
-  { code: "en", label: "English" },
-  { code: "es", label: "Spanish" },
-  { code: "fr", label: "French" },
-  { code: "de", label: "German" },
-  { code: "it", label: "Italian" },
-  { code: "pt", label: "Portuguese" },
-  { code: "pl", label: "Polish" },
-  { code: "nl", label: "Dutch" },
-  { code: "ru", label: "Russian" },
-  { code: "uk", label: "Ukrainian" },
-  { code: "ja", label: "Japanese" },
-  { code: "ko", label: "Korean" },
-  { code: "zh", label: "Chinese" },
-  { code: "ar", label: "Arabic" },
-  { code: "hi", label: "Hindi" },
-];
+const LS_KEY = "audiotx.new-form";
+
+type Prefs = {
+  model: string;
+  language: string;
+  translate: boolean;
+  diarize: boolean;
+};
 
 export function NewTranscriptionForm() {
   const router = useRouter();
+
+  const initialPrefs: Prefs = (() => {
+    if (typeof window === "undefined") {
+      return { model: DEFAULT_MODEL_ID, language: "multi", translate: false, diarize: false };
+    }
+    try {
+      const raw = window.localStorage.getItem(LS_KEY);
+      if (raw) return { model: DEFAULT_MODEL_ID, language: "multi", translate: false, diarize: false, ...JSON.parse(raw) };
+    } catch {}
+    return { model: DEFAULT_MODEL_ID, language: "multi", translate: false, diarize: false };
+  })();
+
   const [mode, setMode] = useState<Mode>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
-  const [language, setLanguage] = useState("multi");
-  const [translate, setTranslate] = useState(false);
-  const [diarize, setDiarize] = useState(false);
+  const [model, setModel] = useState<string>(initialPrefs.model);
+  const [language, setLanguage] = useState(initialPrefs.language);
+  const [translate, setTranslate] = useState(initialPrefs.translate);
+  const [diarize, setDiarize] = useState(initialPrefs.diarize);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        LS_KEY,
+        JSON.stringify({ model, language, translate, diarize }),
+      );
+    } catch {}
+  }, [model, language, translate, diarize]);
+
+  const currentModel = getModel(model);
+
+  // If the user's saved language isn't valid for the selected model, reset it.
+  useEffect(() => {
+    if (!currentModel.languages.includes(language)) {
+      setLanguage(currentModel.languages[0] ?? "multi");
+    }
+    if (translate && !currentModel.supportsTranslate) setTranslate(false);
+    if (diarize && !currentModel.supportsDiarization) setDiarize(false);
+  }, [currentModel, language, translate, diarize]);
 
   const onDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -82,6 +106,7 @@ export function NewTranscriptionForm() {
           language,
           translate,
           diarize,
+          asrModel: model,
         }),
       });
       if (!create.ok) throw new Error((await create.text()) || "create failed");
@@ -149,34 +174,54 @@ export function NewTranscriptionForm() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <label className="text-sm">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm lg:col-span-2">
+          <span className="text-xs uppercase tracking-wide text-muted">Model</span>
+          <select
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+          >
+            {ASR_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label} — {m.description}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="text-sm lg:col-span-2">
           <span className="text-xs uppercase tracking-wide text-muted">Source language</span>
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
             className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
           >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
+            {currentModel.languages.map((code) => (
+              <option key={code} value={code}>
+                {LANGUAGE_LABELS[code] ?? code}
               </option>
             ))}
           </select>
         </label>
 
-        <Toggle
-          label="Translate to English"
-          description="Whisper's translate task"
-          checked={translate}
-          onChange={setTranslate}
-        />
-        <Toggle
-          label="Speaker diarization"
-          description="Label who said what (needs HF_TOKEN)"
-          checked={diarize}
-          onChange={setDiarize}
-        />
+        {currentModel.supportsTranslate ? (
+          <Toggle
+            label="Translate to English"
+            description="Whisper's translate task"
+            checked={translate}
+            onChange={setTranslate}
+          />
+        ) : null}
+
+        {currentModel.supportsDiarization ? (
+          <Toggle
+            label="Speaker diarization"
+            description="Label who said what"
+            checked={diarize}
+            onChange={setDiarize}
+          />
+        ) : null}
       </div>
 
       {error ? (
