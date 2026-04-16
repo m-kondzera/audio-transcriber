@@ -50,6 +50,7 @@ export function SegmentList({
           index={i}
           segment={seg}
           active={i === activeIdx}
+          activeTime={activeTime}
           onSeek={onSeek}
           onEdit={editable ? onEditSegment : undefined}
         />
@@ -62,12 +63,14 @@ function SegmentRow({
   index,
   segment,
   active,
+  activeTime,
   onSeek,
   onEdit,
 }: {
   index: number;
   segment: Segment;
   active: boolean;
+  activeTime?: number;
   onSeek?: (sec: number) => void;
   onEdit?: (index: number, nextText: string) => void;
 }) {
@@ -79,6 +82,7 @@ function SegmentRow({
   }, [segment.text]);
 
   const isEditable = !!onEdit;
+  const hasWords = !!segment.words && segment.words.length > 0;
   const commit = () => {
     const trimmed = text.trim();
     if (trimmed === segment.text.trim()) return;
@@ -90,7 +94,7 @@ function SegmentRow({
   // linearly interpolate: if the user clicks halfway through a 30s segment's
   // text, we seek to start + 15s. Clicks outside the text (timestamp column,
   // padding) seek to the segment's start.
-  const handleRowClick = (e: React.MouseEvent<HTMLLIElement>) => {
+  const handleRowClickFallback = (e: React.MouseEvent<HTMLLIElement>) => {
     const dur = Math.max(0.001, segment.end - segment.start);
     const target = e.target as Node;
     const textEl = textRef.current;
@@ -105,9 +109,11 @@ function SegmentRow({
     onSeek?.(segment.start + ratio * dur);
   };
 
+  const onRowClick = hasWords ? undefined : handleRowClickFallback;
+
   return (
     <li
-      onClick={handleRowClick}
+      onClick={onRowClick}
       className={
         "group flex cursor-pointer gap-4 rounded-lg border px-3 py-3 transition " +
         (active
@@ -134,7 +140,39 @@ function SegmentRow({
             {segment.speaker}
           </span>
         ) : null}
-        {isEditable ? (
+        {hasWords ? (
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+            {segment
+              .words!.map((w, i) => {
+                const wActive =
+                  activeTime !== undefined &&
+                  activeTime >= w.start &&
+                  activeTime <= w.end + 0.05;
+                return (
+                  <span
+                    key={i}
+                    role="button"
+                    tabIndex={0}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      onSeek?.(w.start);
+                    }}
+                    className={
+                      "cursor-pointer rounded px-0.5 transition " +
+                      (wActive ? "bg-accent/20 text-accent" : "hover:bg-surface")
+                    }
+                  >
+                    {w.word}
+                  </span>
+                );
+              })
+              .reduce<React.ReactNode[]>((acc, el, idx) => {
+                if (idx > 0) acc.push(" ");
+                acc.push(el);
+                return acc;
+              }, [])}
+          </p>
+        ) : isEditable ? (
           <div
             ref={textRef as React.Ref<HTMLDivElement>}
             role="textbox"
