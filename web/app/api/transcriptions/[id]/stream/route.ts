@@ -16,7 +16,10 @@ type PipelineEvent =
       duration_sec: number;
       segments: unknown[];
       text: string;
+      diarization_available: boolean | null;
+      asr_model: string;
     }
+  | { type: "asr_fallback"; from: string; to: string; reason: string; detail?: string }
   | { type: "done" }
   | { type: "error"; message: string };
 
@@ -51,6 +54,7 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
           language: t.language ?? "multi",
           translate: t.translate,
           diarize: t.diarize,
+          asr_model: t.asrModel,
         }
       : {
           transcript_id: t.id,
@@ -58,6 +62,7 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
           language: t.language ?? "multi",
           translate: t.translate,
           diarize: t.diarize,
+          asr_model: t.asrModel,
         };
 
   const upstream = await fetch(backendUrl, {
@@ -151,6 +156,13 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
     });
     return;
   }
+  if (event.type === "asr_fallback") {
+    await prisma.transcript.update({
+      where: { id },
+      data: { asrModel: event.to, asrFallback: true },
+    });
+    return;
+  }
   if (event.type === "result") {
     // When YouTube, backend may have downloaded to a new path; keep audio path as-is.
     const audioPath = join(AUDIO_DIR, `${id}.wav`);
@@ -162,6 +174,7 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
         segments: JSON.stringify(event.segments ?? []),
         text: event.text ?? "",
         audioPath,
+        asrModel: event.asr_model,
       },
     });
     return;

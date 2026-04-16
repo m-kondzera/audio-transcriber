@@ -58,6 +58,7 @@ type CreateBody = {
   translate?: boolean;
   diarize?: boolean;
   folderId?: string | null;
+  asrModel?: string;
 };
 
 export async function POST(req: Request): Promise<Response> {
@@ -94,6 +95,7 @@ export async function POST(req: Request): Promise<Response> {
       language: body.language ?? "multi",
       translate: !!body.translate,
       diarize: !!body.diarize,
+      asrModel: body.asrModel ?? "parakeet-1.1b-rnnt-multilingual",
       status: "pending",
     },
   });

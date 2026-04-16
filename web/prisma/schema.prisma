@@ -45,6 +45,7 @@ model Transcript {
   translate   Boolean  @default(false)
   diarize     Boolean  @default(false)
   asrModel    String   @default("parakeet-1.1b-rnnt-multilingual")
+  asrFallback Boolean  @default(false)
 
   status      String   @default("pending") // pending | processing | done | failed
   progress    Int      @default(0)
