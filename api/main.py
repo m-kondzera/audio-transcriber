@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from . import audio, asr, diarize, settings, youtube
 from .asr import Segment, TranscriptionResult, Word
+from .asr.parakeet import UnsupportedLanguageError
 
 
 app = FastAPI(title="audio-transcriber api", version="0.2.0")
@@ -72,6 +73,90 @@ class RunBody(BaseModel):
     asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
 
 
+def _run_transcribe(
+    backend: "asr.ASRBackend",
+    wav_path: Path,
+    duration: float,
+    language: str,
+    translate: bool,
+    diarize: bool,
+    *,
+    on_progress,
+):
+    """Run ASR on the full file. On UnsupportedLanguageError or gRPC error from
+    Parakeet, retry once with Whisper and return fallback metadata.
+
+    Returns (segments, words, detected_lang, used_backend, fallback_info_or_None).
+    """
+    def _execute(bk):
+        segs: list[Segment] = []
+        wds: list[Word] = []
+        detected: str | None = None
+        if bk.supports_word_timestamps:
+            on_progress({"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1})
+            part = bk.transcribe_path(
+                wav_path, language=language, translate=translate,
+                diarize=diarize and bk.supports_diarization, offset_sec=0.0,
+            )
+            detected = part.language
+            segs.extend(part.segments)
+            for s in part.segments:
+                wds.extend(s.words)
+            return segs, wds, detected
+
+        if audio.should_chunk(duration):
+            total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
+            for i, (chunk_bytes, offset_sec) in enumerate(audio.chunk_wav_to_bytes(wav_path)):
+                pct = int(10 + min(i, total - 1) / total * 80)
+                on_progress(
+                    {"type": "progress", "stage": "transcribe",
+                     "pct": pct, "chunk": i + 1, "chunks": total}
+                )
+                part = bk.transcribe_bytes(
+                    chunk_bytes, language=language, translate=translate,
+                    diarize=False, offset_sec=offset_sec,
+                )
+                detected = detected or part.language
+                segs.extend(part.segments)
+                for s in part.segments:
+                    wds.extend(s.words)
+            return segs, wds, detected
+
+        on_progress({"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1})
+        part = bk.transcribe_path(
+            wav_path, language=language, translate=translate,
+            diarize=False, offset_sec=0.0,
+        )
+        detected = part.language
+        segs.extend(part.segments)
+        for s in part.segments:
+            wds.extend(s.words)
+        return segs, wds, detected
+
+    import grpc  # imported lazily: only needed to catch gRPC errors
+
+    try:
+        segs, wds, detected = _execute(backend)
+        return segs, wds, detected, backend, None
+    except UnsupportedLanguageError as err:
+        reason = "unsupported_language"
+        msg = str(err)
+    except grpc.RpcError as err:
+        reason = "grpc_error"
+        msg = str(err.details() if hasattr(err, "details") else err)
+    except Exception as err:  # noqa: BLE001
+        # Only fall back from Parakeet. For whisper we let the outer handler mark failure.
+        if backend.model_id == "whisper-large-v3":
+            raise
+        reason = "transcribe_error"
+        msg = str(err)
+
+    fb_backend = asr.get("whisper-large-v3")
+    fb_info = {"from": backend.model_id, "to": fb_backend.model_id, "reason": reason, "detail": msg[:200]}
+    segs, wds, detected = _execute(fb_backend)
+    return segs, wds, detected, fb_backend, fb_info
+
+
 def _pipeline_stream(
     source_path: Path,
     transcript_id: str,
@@ -95,63 +180,21 @@ def _pipeline_stream(
 
             effective_diarize = do_diarize and backend.supports_diarization
 
-            all_segments: list[Segment] = []
-            all_words: list[Word] = []
-            detected_lang: str | None = None
+            # 2) Transcribe with automatic Parakeet→Whisper fallback.
+            transcribe_events: list[dict] = []
+            segments_out, words_out, detected_lang, used_backend, fallback = _run_transcribe(
+                backend, wav_path, duration, language, translate, effective_diarize,
+                on_progress=transcribe_events.append,
+            )
+            for ev in transcribe_events:
+                yield _sse(ev)
+            if fallback:
+                yield _sse({"type": "asr_fallback", **fallback})
+                # Diarization capability may change on fallback.
+                effective_diarize = do_diarize and used_backend.supports_diarization
 
-            # 2) Transcribe. Whisper-style backends still need chunking (NIM has
-            #    no word timestamps → big call is fine; we chunk for reliability).
-            #    Word-timestamp backends (Parakeet) can process the whole file in
-            #    one call and rely on real word timings for segmentation.
-            if backend.supports_word_timestamps:
-                yield _sse({"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1})
-                part = backend.transcribe_path(
-                    wav_path,
-                    language=language,
-                    translate=translate,
-                    diarize=effective_diarize,
-                    offset_sec=0.0,
-                )
-                detected_lang = part.language
-                all_segments.extend(part.segments)
-                for seg in part.segments:
-                    all_words.extend(seg.words)
-            elif audio.should_chunk(duration):
-                total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
-                for i, (chunk_bytes, offset_sec) in enumerate(
-                    audio.chunk_wav_to_bytes(wav_path)
-                ):
-                    pct = int(10 + min(i, total - 1) / total * 80)
-                    yield _sse(
-                        {
-                            "type": "progress", "stage": "transcribe",
-                            "pct": pct, "chunk": i + 1, "chunks": total,
-                        }
-                    )
-                    part = backend.transcribe_bytes(
-                        chunk_bytes,
-                        language=language,
-                        translate=translate,
-                        diarize=False,
-                        offset_sec=offset_sec,
-                    )
-                    detected_lang = detected_lang or part.language
-                    all_segments.extend(part.segments)
-                    for seg in part.segments:
-                        all_words.extend(seg.words)
-            else:
-                yield _sse({"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1})
-                part = backend.transcribe_path(
-                    wav_path,
-                    language=language,
-                    translate=translate,
-                    diarize=False,
-                    offset_sec=0.0,
-                )
-                detected_lang = part.language
-                all_segments.extend(part.segments)
-                for seg in part.segments:
-                    all_words.extend(seg.words)
+            all_segments = list(segments_out)
+            all_words = list(words_out)
 
             # 3) Diarization: Riva-native for word-timestamp backends; only
             #    regroup if we have speaker tags on words.
@@ -173,8 +216,8 @@ def _pipeline_stream(
                 {
                     "type": "result",
                     **result.to_dict(),
-                    "diarization_available": backend.supports_diarization if do_diarize else None,
-                    "asr_model": backend.model_id,
+                    "diarization_available": used_backend.supports_diarization if do_diarize else None,
+                    "asr_model": used_backend.model_id,
                 }
             )
             yield _sse({"type": "done"})
