@@ -47,3 +47,4 @@ __all__ = [
 
 # Import backends at the end so they can rely on the registry being set up.
 from . import whisper  # noqa: E402, F401
+from . import parakeet  # noqa: E402, F401

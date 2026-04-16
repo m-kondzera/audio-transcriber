@@ -41,7 +41,7 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 
-DEFAULT_ASR_MODEL = os.getenv("DEFAULT_ASR_MODEL", "whisper-large-v3").strip()
+DEFAULT_ASR_MODEL = os.getenv("DEFAULT_ASR_MODEL", "parakeet-1.1b-rnnt-multilingual").strip()
 
 # Whisper NIM returns one transcript per offline_recognize call without
 # word-level timestamps, so we chunk aggressively: each chunk becomes one
