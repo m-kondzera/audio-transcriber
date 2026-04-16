@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(pnpm --version)",
+      "Bash(py --version)",
+      "Bash(ffmpeg -version)",
+      "Bash(py -0)",
+      "Bash(py --list)"
+    ]
+  }
+}

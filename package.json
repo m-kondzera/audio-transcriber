@@ -1,0 +1,17 @@
+{
+  "name": "audio-transcriber",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "concurrently -k -n web,api -c cyan,magenta \"npm:dev:web\" \"npm:dev:api\"",
+    "dev:web": "npm --prefix web run dev",
+    "dev:api": "\"api/.venv/Scripts/python.exe\" -m uvicorn api.main:app --reload --host 127.0.0.1 --port 8000",
+    "db:migrate": "npm --prefix web exec prisma migrate dev",
+    "db:studio": "npm --prefix web exec prisma studio",
+    "db:generate": "npm --prefix web exec prisma generate",
+    "setup": "npm --prefix web install && npm --prefix web exec prisma migrate dev --name init && npm --prefix web exec prisma generate"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

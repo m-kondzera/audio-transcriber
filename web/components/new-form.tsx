@@ -1,0 +1,254 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { UploadCloud, Link as LinkIcon, Loader2 } from "lucide-react";
+
+type Mode = "upload" | "youtube";
+
+const LANGUAGES: { code: string; label: string }[] = [
+  { code: "multi", label: "Auto-detect" },
+  { code: "en", label: "English" },
+  { code: "es", label: "Spanish" },
+  { code: "fr", label: "French" },
+  { code: "de", label: "German" },
+  { code: "it", label: "Italian" },
+  { code: "pt", label: "Portuguese" },
+  { code: "pl", label: "Polish" },
+  { code: "nl", label: "Dutch" },
+  { code: "ru", label: "Russian" },
+  { code: "uk", label: "Ukrainian" },
+  { code: "ja", label: "Japanese" },
+  { code: "ko", label: "Korean" },
+  { code: "zh", label: "Chinese" },
+  { code: "ar", label: "Arabic" },
+  { code: "hi", label: "Hindi" },
+];
+
+export function NewTranscriptionForm() {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("upload");
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState("");
+  const [language, setLanguage] = useState("multi");
+  const [translate, setTranslate] = useState(false);
+  const [diarize, setDiarize] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const onDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const f = e.dataTransfer.files?.[0];
+    if (f) setFile(f);
+  }, []);
+
+  const submit = async () => {
+    setError(null);
+
+    if (mode === "upload" && !file) {
+      setError("Pick an audio file first.");
+      return;
+    }
+    if (mode === "youtube" && !url.trim()) {
+      setError("Paste a YouTube URL.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      let sourcePath: string | undefined;
+      let sourceName: string | undefined;
+
+      if (mode === "upload" && file) {
+        const form = new FormData();
+        form.append("file", file);
+        const up = await fetch("/api/upload", { method: "POST", body: form });
+        if (!up.ok) throw new Error((await up.text()) || "upload failed");
+        const uploaded = (await up.json()) as { sourcePath: string; sourceName: string };
+        sourcePath = uploaded.sourcePath;
+        sourceName = uploaded.sourceName;
+      }
+
+      const create = await fetch("/api/transcriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceType: mode,
+          sourcePath,
+          sourceUrl: mode === "youtube" ? url.trim() : undefined,
+          sourceName,
+          title: sourceName?.replace(/\.[^.]+$/, "") || undefined,
+          language,
+          translate,
+          diarize,
+        }),
+      });
+      if (!create.ok) throw new Error((await create.text()) || "create failed");
+      const { id } = (await create.json()) as { id: string };
+      router.push(`/t/${id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "unknown error");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex gap-2">
+        <ModeTab
+          active={mode === "upload"}
+          onClick={() => setMode("upload")}
+          icon={<UploadCloud className="h-4 w-4" />}
+        >
+          Upload file
+        </ModeTab>
+        <ModeTab
+          active={mode === "youtube"}
+          onClick={() => setMode("youtube")}
+          icon={<LinkIcon className="h-4 w-4" />}
+        >
+          YouTube URL
+        </ModeTab>
+      </div>
+
+      {mode === "upload" ? (
+        <div
+          onDrop={onDrop}
+          onDragOver={(e) => e.preventDefault()}
+          onClick={() => fileInputRef.current?.click()}
+          className="cursor-pointer rounded-xl border-2 border-dashed border-border bg-surface p-10 text-center transition hover:border-accent"
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.flac,.opus,.webm,.mp4,.mov"
+            className="hidden"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-background">
+            <UploadCloud className="h-5 w-5 text-muted" />
+          </div>
+          <div className="mt-4 text-sm font-medium">
+            {file ? file.name : "Drop an audio file or click to browse"}
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            WAV, MP3, M4A, OGG, FLAC, OPUS, WEBM, MP4 — we'll convert for you
+          </p>
+        </div>
+      ) : (
+        <div>
+          <label className="block text-sm font-medium">YouTube URL</label>
+          <input
+            type="url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://www.youtube.com/watch?v=..."
+            className="mt-2 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <label className="text-sm">
+          <span className="text-xs uppercase tracking-wide text-muted">Source language</span>
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <Toggle
+          label="Translate to English"
+          description="Whisper's translate task"
+          checked={translate}
+          onChange={setTranslate}
+        />
+        <Toggle
+          label="Speaker diarization"
+          description="Label who said what (needs HF_TOKEN)"
+          checked={diarize}
+          onChange={setDiarize}
+        />
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-end">
+        <button
+          onClick={submit}
+          disabled={busy}
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Transcribe
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ModeTab({
+  active,
+  onClick,
+  icon,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={
+        "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition " +
+        (active
+          ? "bg-surface text-foreground"
+          : "text-muted hover:bg-surface hover:text-foreground")
+      }
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function Toggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface p-3 transition hover:border-foreground/20">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+      />
+      <span>
+        <span className="block text-sm font-medium">{label}</span>
+        {description ? <span className="block text-xs text-muted">{description}</span> : null}
+      </span>
+    </label>
+  );
+}

@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { parseSegments } from "@/lib/segments";
+import { TranscriptRunner } from "@/components/transcript-runner";
+import { MoveToFolder } from "@/components/move-to-folder";
+import { RenameTitle } from "@/components/rename-title";
+import { formatDuration } from "@/lib/format";
+
+type Params = { params: Promise<{ id: string }> };
+
+export default async function TranscriptPage({ params }: Params) {
+  const { id } = await params;
+  const user = await getCurrentUser();
+  const t = await prisma.transcript.findFirst({
+    where: { id, userId: user.id },
+  });
+  if (!t) notFound();
+
+  const initialSegments = parseSegments(t.segments);
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-border bg-background/80 px-6 backdrop-blur">
+        <Link
+          href="/library"
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted transition hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <RenameTitle id={t.id} initialTitle={t.title} />
+          <div className="flex items-center gap-2 text-xs text-muted">
+            <span className="uppercase">{t.language ?? "…"}</span>
+            <span>·</span>
+            <span className="font-mono">{formatDuration(t.durationSec)}</span>
+            {t.translate ? (
+              <>
+                <span>·</span>
+                <span>translated</span>
+              </>
+            ) : null}
+            {t.diarize ? (
+              <>
+                <span>·</span>
+                <span>diarized</span>
+              </>
+            ) : null}
+          </div>
+        </div>
+        <MoveToFolder id={t.id} currentFolderId={t.folderId} />
+      </header>
+
+      <TranscriptRunner
+        id={t.id}
+        initialStatus={t.status}
+        initialProgress={t.progress}
+        initialStage={t.stage}
+        initialSegments={initialSegments}
+        initialError={t.error}
+      />
+    </div>
+  );
+}

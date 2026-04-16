@@ -1,0 +1,37 @@
+node_modules/
+.next/
+.turbo/
+dist/
+build/
+
+# Python
+api/.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+
+# Env
+.env
+.env.local
+.env.*.local
+web/.env
+web/.env.local
+
+# Data
+storage/
+!storage/.gitkeep
+
+# Prisma
+web/prisma/dev.db
+web/prisma/dev.db-journal
+web/prisma/migrations/dev/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local artifacts
+.playwright-mcp/
+/*.png
+

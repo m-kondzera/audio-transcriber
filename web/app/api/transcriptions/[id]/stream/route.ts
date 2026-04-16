@@ -1,0 +1,182 @@
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { API_BASE_URL, AUDIO_DIR } from "@/lib/config";
+import { join } from "node:path";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+type PipelineEvent =
+  | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
+  | {
+      type: "result";
+      language: string | null;
+      duration_sec: number;
+      segments: unknown[];
+      text: string;
+    }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+/**
+ * Open an SSE to the FastAPI backend, forward every event to the browser,
+ * and persist progress/segments into Prisma as they arrive so a page
+ * refresh shows current state.
+ */
+export async function GET(_req: Request, ctx: Params): Promise<Response> {
+  const user = await getCurrentUser();
+  const { id } = await ctx.params;
+
+  const t = await prisma.transcript.findFirst({ where: { id, userId: user.id } });
+  if (!t) return new Response("not found", { status: 404 });
+
+  // Kick off processing.
+  await prisma.transcript.update({
+    where: { id },
+    data: { status: "processing", progress: 0, stage: "starting", error: null },
+  });
+
+  const backendUrl =
+    t.sourceType === "youtube"
+      ? `${API_BASE_URL}/transcribe/youtube`
+      : `${API_BASE_URL}/transcribe/run`;
+
+  const backendBody =
+    t.sourceType === "youtube"
+      ? {
+          url: t.sourceUrl ?? "",
+          transcript_id: t.id,
+          language: t.language ?? "multi",
+          translate: t.translate,
+          diarize: t.diarize,
+        }
+      : {
+          transcript_id: t.id,
+          source_path: t.audioPath,
+          language: t.language ?? "multi",
+          translate: t.translate,
+          diarize: t.diarize,
+        };
+
+  const upstream = await fetch(backendUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(backendBody),
+  });
+
+  if (!upstream.ok || !upstream.body) {
+    const err = await upstream.text().catch(() => "backend error");
+    await prisma.transcript.update({
+      where: { id },
+      data: { status: "failed", error: err.slice(0, 500) },
+    });
+    return new Response(`data: ${JSON.stringify({ type: "error", message: err })}\n\n`, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  }
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const reader = upstream.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      const flushEvent = async (raw: string) => {
+        const line = raw.trim();
+        if (!line.startsWith("data:")) return;
+        const payload = line.slice(5).trim();
+        if (!payload) return;
+
+        let event: PipelineEvent;
+        try {
+          event = JSON.parse(payload) as PipelineEvent;
+        } catch {
+          return;
+        }
+
+        await persist(id, event);
+
+        // Forward exactly as-is so the browser sees the same events.
+        controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+      };
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() ?? "";
+          for (const part of parts) await flushEvent(part);
+        }
+        if (buffer.trim()) await flushEvent(buffer);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "stream error";
+        controller.enqueue(
+          encoder.encode(`data: ${JSON.stringify({ type: "error", message: msg })}\n\n`),
+        );
+        await prisma.transcript.update({
+          where: { id },
+          data: { status: "failed", error: msg.slice(0, 500) },
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+}
+
+async function persist(id: string, event: PipelineEvent): Promise<void> {
+  if (event.type === "progress") {
+    await prisma.transcript.update({
+      where: { id },
+      data: {
+        status: "processing",
+        progress: Math.max(0, Math.min(100, event.pct ?? 0)),
+        stage: event.stage,
+      },
+    });
+    return;
+  }
+  if (event.type === "result") {
+    // When YouTube, backend may have downloaded to a new path; keep audio path as-is.
+    const audioPath = join(AUDIO_DIR, `${id}.wav`);
+    await prisma.transcript.update({
+      where: { id },
+      data: {
+        language: event.language ?? undefined,
+        durationSec: event.duration_sec ?? undefined,
+        segments: JSON.stringify(event.segments ?? []),
+        text: event.text ?? "",
+        audioPath,
+      },
+    });
+    return;
+  }
+  if (event.type === "done") {
+    await prisma.transcript.update({
+      where: { id },
+      data: { status: "done", progress: 100, stage: "done" },
+    });
+    return;
+  }
+  if (event.type === "error") {
+    await prisma.transcript.update({
+      where: { id },
+      data: { status: "failed", error: (event.message ?? "error").slice(0, 500) },
+    });
+  }
+}

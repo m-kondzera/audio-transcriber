@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id
+  email     String?
+  createdAt DateTime @default(now())
+
+  folders     Folder[]
+  transcripts Transcript[]
+}
+
+model Folder {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime @default(now())
+
+  transcripts Transcript[]
+
+  @@index([userId])
+}
+
+model Transcript {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId    String?
+  folder      Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  title       String
+  sourceType  String   // "upload" | "youtube"
+  sourceUrl   String?
+  sourceName  String?
+  audioPath   String
+
+  language    String?
+  translate   Boolean  @default(false)
+  diarize     Boolean  @default(false)
+
+  status      String   @default("pending") // pending | processing | done | failed
+  progress    Int      @default(0)
+  stage       String?
+  error       String?
+
+  durationSec Float?
+  segments    String?  // JSON-encoded array of segments
+  text        String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([folderId])
+}
