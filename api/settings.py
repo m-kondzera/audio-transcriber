@@ -30,9 +30,6 @@ RIVA_FUNCTION_ID = os.getenv(
     "RIVA_FUNCTION_ID", "b702f636-f60c-4a3d-a6f4-f3568c13bd7d"
 ).strip()
 
-HF_TOKEN = os.getenv("HF_TOKEN", "").strip() or None
-DIARIZATION_ENABLED = bool(HF_TOKEN)
-
 CORS_ORIGINS = [
     o.strip()
     for o in os.getenv(
