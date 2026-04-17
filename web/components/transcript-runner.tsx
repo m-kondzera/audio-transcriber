@@ -59,11 +59,17 @@ export function TranscriptRunner({
   const [summaryState, setSummaryState] = useState<"idle" | "loading" | "error">("idle");
   const [chaptersState, setChaptersState] = useState<"idle" | "loading" | "error">("idle");
   const [highlightsState, setHighlightsState] = useState<"idle" | "loading" | "error">("idle");
+  const [streamNonce, setStreamNonce] = useState(0);
   const waveRef = useRef<WaveformHandle | null>(null);
+  const statusRef = useRef(status);
+  statusRef.current = status;
 
-  // Kick off / resume streaming while not yet terminal.
+  // Kick off / resume streaming while not yet terminal. We intentionally
+  // exclude `status` from the dep array so mid-stream status updates from
+  // our own events don't abort and restart the fetch. `streamNonce` is the
+  // explicit retry trigger.
   useEffect(() => {
-    if (status === "done" || status === "failed") return;
+    if (statusRef.current === "done" || statusRef.current === "failed") return;
 
     const controller = new AbortController();
     let buffer = "";
@@ -151,9 +157,13 @@ export function TranscriptRunner({
       }
     }
 
-    run();
+    run().catch(() => {
+      // run()'s inner try/catch already handles abort and stream errors;
+      // this swallows any stray rejection so it doesn't surface as an
+      // unhandledRejection when the cleanup aborts mid-read.
+    });
     return () => controller.abort();
-  }, [id, status, router]);
+  }, [id, streamNonce, router]);
 
   const audioSrc = `/api/transcriptions/${id}/audio`;
 
@@ -255,6 +265,7 @@ export function TranscriptRunner({
                 setProgress(0);
                 setStage("starting");
                 setError(null);
+                setStreamNonce((n) => n + 1);
               }}
               className="shrink-0 rounded-md border border-danger px-3 py-1.5 text-xs font-medium transition hover:bg-danger hover:text-background"
             >
