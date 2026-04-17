@@ -9,6 +9,32 @@ import { ExportMenu } from "./export-menu";
 import { InsightsPanel } from "./insights-panel";
 import { WaveformPlayer, type WaveformHandle } from "./waveform-player";
 
+// Tag our own AbortErrors so a module-scoped `unhandledrejection` handler can
+// suppress them without affecting any other aborts in the app. Calling
+// `controller.abort(reason)` on a pending fetch produces multiple rejections
+// with the same `reason` object — one on the fetch's returned promise (which
+// we handle via try/catch) and one or more on promises inside the fetch
+// implementation that we can't attach handlers to. All of them carry the same
+// marked object, so we preventDefault on exactly those.
+const TR_ABORT_MARKER = "__transcript_runner_abort__";
+
+if (typeof window !== "undefined") {
+  const w = window as unknown as { __trAbortHandlerInstalled?: boolean };
+  if (!w.__trAbortHandlerInstalled) {
+    w.__trAbortHandlerInstalled = true;
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason;
+      if (
+        reason &&
+        typeof reason === "object" &&
+        (reason as Record<string, unknown>)[TR_ABORT_MARKER] === true
+      ) {
+        event.preventDefault();
+      }
+    });
+  }
+}
+
 type InsightKind = "summary" | "chapters" | "highlights";
 type PipelineEvent =
   | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
@@ -71,7 +97,21 @@ export function TranscriptRunner({
   useEffect(() => {
     if (statusRef.current === "done" || statusRef.current === "failed") return;
 
+    // AbortController is required so React 19 Strict Mode's simulated unmount
+    // actually cancels the pending fetch — otherwise both strict-mode mounts
+    // hit the backend, which for YouTube runs two concurrent yt-dlp processes
+    // that race on the same destination file and the CDN returns HTTP 416 to
+    // one of them. We tag the abort reason with TR_ABORT_MARKER so the
+    // module-scoped `unhandledrejection` handler above can preventDefault on
+    // the phantom rejection that `abort(reason)` leaks through the fetch
+    // internals.
     const controller = new AbortController();
+    const abortReason = Object.assign(
+      new DOMException("TranscriptRunner cleanup", "AbortError"),
+      { [TR_ABORT_MARKER]: true as const },
+    );
+    let cancelled = false;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     let buffer = "";
 
     async function run() {
@@ -79,12 +119,16 @@ export function TranscriptRunner({
         const res = await fetch(`/api/transcriptions/${id}/stream`, {
           signal: controller.signal,
         });
+        if (cancelled) {
+          res.body?.cancel().catch(() => {});
+          return;
+        }
         if (!res.ok || !res.body) {
           setStatus("failed");
           setError(await res.text());
           return;
         }
-        const reader = res.body.getReader();
+        reader = res.body.getReader();
         const decoder = new TextDecoder();
         while (true) {
           const { value, done } = await reader.read();
@@ -95,7 +139,7 @@ export function TranscriptRunner({
           for (const part of parts) handleLine(part);
         }
       } catch (err) {
-        if (controller.signal.aborted) return;
+        if (cancelled || controller.signal.aborted) return;
         setStatus("failed");
         setError(err instanceof Error ? err.message : "stream error");
       }
@@ -158,11 +202,21 @@ export function TranscriptRunner({
     }
 
     run().catch(() => {
-      // run()'s inner try/catch already handles abort and stream errors;
-      // this swallows any stray rejection so it doesn't surface as an
-      // unhandledRejection when the cleanup aborts mid-read.
+      // run()'s inner try/catch handles errors; defense-in-depth.
     });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+      if (reader) {
+        // Graceful: close the stream without producing an AbortError.
+        reader.cancel().catch(() => {});
+      } else {
+        // Fetch still pending — abort it so the backend doesn't start a
+        // redundant FastAPI call (yt-dlp concurrency → HTTP 416). The
+        // module-scoped handler suppresses the unhandled-rejection that
+        // would otherwise leak from inside fetch's internals.
+        controller.abort(abortReason);
+      }
+    };
   }, [id, streamNonce, router]);
 
   const audioSrc = `/api/transcriptions/${id}/audio`;
@@ -249,7 +303,7 @@ export function TranscriptRunner({
   return (
     <div className="flex flex-1">
       <div className="flex flex-1 flex-col px-6 py-6">
-        {status === "processing" || status === "pending" ? (
+        {(status === "processing" || status === "pending") && !isReady ? (
           <ProgressPanel stage={stage} progress={progress} />
         ) : null}
 
@@ -302,7 +356,7 @@ export function TranscriptRunner({
           </div>
         ) : null}
       </div>
-      {status === "done" ? (
+      {isReady && status !== "failed" ? (
         <InsightsPanel
           transcriptId={id}
           summary={summary}

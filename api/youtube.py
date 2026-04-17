@@ -51,6 +51,12 @@ def download(
         "nopart": True,
         "retries": 10,
         "fragment_retries": 10,
+        # YouTube's CDN sometimes returns HTTP 416 "Requested range not
+        # satisfiable" for the default single-shot GET (typically when the
+        # format's advertised filesize differs from what the CDN actually
+        # serves). Forcing yt-dlp to download in 10 MB ranged chunks uses a
+        # different request path that sidesteps the bug.
+        "http_chunk_size": 10 * 1024 * 1024,
         "progress_hooks": [_hook] if on_progress else [],
     }
 

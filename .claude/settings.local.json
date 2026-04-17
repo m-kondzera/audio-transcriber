@@ -6,7 +6,8 @@
       "Bash(py --version)",
       "Bash(ffmpeg -version)",
       "Bash(py -0)",
-      "Bash(py --list)"
+      "Bash(py --list)",
+      "Bash(./node_modules/.bin/tsc --noEmit)"
     ]
   }
 }
