@@ -74,6 +74,12 @@ class RunBody(BaseModel):
     asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
 
 
+class InsightBody(BaseModel):
+    transcript_id: str
+    segments: list[dict]
+    text: str
+
+
 def _run_transcribe(
     backend: "asr.ASRBackend",
     wav_path: Path,
@@ -328,5 +334,45 @@ def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             yield _sse({"type": "error", "message": str(exc)})
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.post("/insights/{kind}")
+def regenerate_insight(kind: str, body: InsightBody) -> StreamingResponse:
+    if kind not in {"summary", "chapters", "highlights"}:
+        raise HTTPException(status_code=400, detail="unknown insight kind")
+
+    def gen():
+        try:
+            yield _sse({"type": "insight", "kind": kind, "status": "start"})
+            if kind == "summary":
+                s = insights_mod.summarize(body.text)
+                data = s.model_dump() if s else None
+            elif kind == "chapters":
+                segs = [
+                    Segment(
+                        start=float(s["start"]),
+                        end=float(s["end"]),
+                        text=s["text"],
+                    )
+                    for s in body.segments
+                ]
+                c = insights_mod.chapters(segs)
+                data = [ch.model_dump() for ch in c.chapters] if c else None
+            else:
+                segs = [
+                    Segment(
+                        start=float(s["start"]),
+                        end=float(s["end"]),
+                        text=s["text"],
+                    )
+                    for s in body.segments
+                ]
+                h = insights_mod.highlights(segs)
+                data = [x.model_dump() for x in h.highlights] if h else None
+            yield _sse({"type": "insight", "kind": kind, "status": "done", "data": data})
+        except Exception as exc:  # noqa: BLE001
+            yield _sse({"type": "insight", "kind": kind, "status": "error", "message": str(exc)})
 
     return StreamingResponse(gen(), media_type="text/event-stream")
