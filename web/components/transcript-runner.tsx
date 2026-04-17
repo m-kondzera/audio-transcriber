@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
+import { getModel } from "@/lib/asr-catalog";
 import { SegmentList } from "./segment-list";
 import { ExportMenu } from "./export-menu";
 import { InsightsPanel } from "./insights-panel";
@@ -44,7 +45,10 @@ type PipelineEvent =
       duration_sec: number;
       segments: Segment[];
       text: string;
+      diarization_available: boolean | null;
+      asr_model: string;
     }
+  | { type: "asr_fallback"; from: string; to: string; reason: string; detail?: string }
   | { type: "insight"; kind: InsightKind; status: "start" }
   | { type: "insight"; kind: InsightKind; status: "done"; data: unknown }
   | { type: "insight"; kind: InsightKind; status: "error"; message: string }
@@ -61,6 +65,9 @@ export function TranscriptRunner({
   initialSummary,
   initialChapters,
   initialHighlights,
+  initialAsrModel,
+  initialRequestedAsrModel,
+  initialAsrFallback,
 }: {
   id: string;
   initialStatus: string;
@@ -71,6 +78,9 @@ export function TranscriptRunner({
   initialSummary: string | null;
   initialChapters: Chapter[];
   initialHighlights: Highlight[];
+  initialAsrModel: string;
+  initialRequestedAsrModel: string;
+  initialAsrFallback: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
@@ -85,6 +95,9 @@ export function TranscriptRunner({
   const [summaryState, setSummaryState] = useState<"idle" | "loading" | "error">("idle");
   const [chaptersState, setChaptersState] = useState<"idle" | "loading" | "error">("idle");
   const [highlightsState, setHighlightsState] = useState<"idle" | "loading" | "error">("idle");
+  const [asrModel, setAsrModel] = useState(initialAsrModel);
+  const [asrFallback, setAsrFallback] = useState(initialAsrFallback);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [streamNonce, setStreamNonce] = useState(0);
   const waveRef = useRef<WaveformHandle | null>(null);
   const statusRef = useRef(status);
@@ -162,6 +175,11 @@ export function TranscriptRunner({
         setStage(event.stage);
       } else if (event.type === "result") {
         setSegments(event.segments ?? []);
+        if (event.asr_model) setAsrModel(event.asr_model);
+      } else if (event.type === "asr_fallback") {
+        setAsrModel(event.to);
+        setAsrFallback(true);
+        setFallbackReason(event.reason);
       } else if (event.type === "insight") {
         const setter =
           event.kind === "summary"
@@ -303,6 +321,14 @@ export function TranscriptRunner({
   return (
     <div className="flex flex-1">
       <div className="flex flex-1 flex-col px-6 py-6">
+        {asrFallback ? (
+          <FallbackBanner
+            requested={initialRequestedAsrModel}
+            used={asrModel}
+            reason={fallbackReason}
+          />
+        ) : null}
+
         {(status === "processing" || status === "pending") && !isReady ? (
           <ProgressPanel stage={stage} progress={progress} />
         ) : null}
@@ -319,6 +345,9 @@ export function TranscriptRunner({
                 setProgress(0);
                 setStage("starting");
                 setError(null);
+                setAsrModel(initialRequestedAsrModel);
+                setAsrFallback(false);
+                setFallbackReason(null);
                 setStreamNonce((n) => n + 1);
               }}
               className="shrink-0 rounded-md border border-danger px-3 py-1.5 text-xs font-medium transition hover:bg-danger hover:text-background"
@@ -385,6 +414,35 @@ function ProgressPanel({ stage, progress }: { stage: string | null; progress: nu
           className="h-full bg-accent transition-all duration-300"
           style={{ width: `${progress}%` }}
         />
+      </div>
+    </div>
+  );
+}
+
+function FallbackBanner({
+  requested,
+  used,
+  reason,
+}: {
+  requested: string;
+  used: string;
+  reason: string | null;
+}) {
+  const reqLabel = getModel(requested).label;
+  const usedLabel = getModel(used).label;
+  const reasonText =
+    reason === "unsupported_language"
+      ? "unsupported language"
+      : reason === "grpc_error"
+        ? "backend error"
+        : reason === "transcribe_error"
+          ? "transcription error"
+          : null;
+  return (
+    <div className="mb-6 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+      <div className="font-medium">
+        Ran with {usedLabel} <span className="text-muted">(requested {reqLabel}
+        {reasonText ? ` — ${reasonText}` : ""})</span>
       </div>
     </div>
   );

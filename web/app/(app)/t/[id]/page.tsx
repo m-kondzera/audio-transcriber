@@ -66,6 +66,9 @@ export default async function TranscriptPage({ params }: Params) {
         initialSummary={t.summary}
         initialChapters={initialChapters}
         initialHighlights={initialHighlights}
+        initialAsrModel={t.asrModel}
+        initialRequestedAsrModel={t.requestedAsrModel}
+        initialAsrFallback={t.asrFallback}
       />
     </div>
   );

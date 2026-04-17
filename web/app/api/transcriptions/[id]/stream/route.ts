@@ -42,10 +42,19 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
   const t = await prisma.transcript.findFirst({ where: { id, userId: user.id } });
   if (!t) return new Response("not found", { status: 404 });
 
-  // Kick off processing.
+  // Kick off processing. Reset asrModel to the user's original selection and
+  // clear asrFallback so a retry after a prior fallback starts fresh (if it
+  // falls back again the event handler below will set both again).
   await prisma.transcript.update({
     where: { id },
-    data: { status: "processing", progress: 0, stage: "starting", error: null },
+    data: {
+      status: "processing",
+      progress: 0,
+      stage: "starting",
+      error: null,
+      asrModel: t.requestedAsrModel,
+      asrFallback: false,
+    },
   });
 
   const backendUrl =
@@ -61,7 +70,7 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
           language: t.language ?? "multi",
           translate: t.translate,
           diarize: t.diarize,
-          asr_model: t.asrModel,
+          asr_model: t.requestedAsrModel,
         }
       : {
           transcript_id: t.id,
@@ -69,7 +78,7 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
           language: t.language ?? "multi",
           translate: t.translate,
           diarize: t.diarize,
-          asr_model: t.asrModel,
+          asr_model: t.requestedAsrModel,
         };
 
   const upstream = await fetch(backendUrl, {

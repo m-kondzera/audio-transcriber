@@ -83,6 +83,7 @@ export async function POST(req: Request): Promise<Response> {
     body.sourceName?.replace(/\.[^.]+$/, "") ||
     (body.sourceType === "youtube" ? "YouTube transcript" : "Untitled transcript");
 
+  const asrModel = body.asrModel ?? "parakeet-1.1b-rnnt-multilingual";
   const t = await prisma.transcript.create({
     data: {
       userId: user.id,
@@ -95,7 +96,8 @@ export async function POST(req: Request): Promise<Response> {
       language: body.language ?? "multi",
       translate: !!body.translate,
       diarize: !!body.diarize,
-      asrModel: body.asrModel ?? "parakeet-1.1b-rnnt-multilingual",
+      asrModel,
+      requestedAsrModel: asrModel,
       status: "pending",
     },
   });

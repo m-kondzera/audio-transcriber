@@ -26,9 +26,6 @@ for d in (STORAGE_DIR, SOURCE_DIR, AUDIO_DIR):
 
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
 RIVA_SERVER = os.getenv("RIVA_SERVER", "grpc.nvcf.nvidia.com:443").strip()
-RIVA_FUNCTION_ID = os.getenv(
-    "RIVA_FUNCTION_ID", "b702f636-f60c-4a3d-a6f4-f3568c13bd7d"
-).strip()
 
 CORS_ORIGINS = [
     o.strip()

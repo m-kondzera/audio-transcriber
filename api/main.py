@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audio, asr, diarize, settings, youtube
+from . import audio, asr, settings, youtube
 from . import insights as insights_mod
 from .asr import Segment, TranscriptionResult, Word, segments_from_words
 from .asr.parakeet import UnsupportedLanguageError
@@ -296,14 +296,22 @@ def _pipeline_stream(
             all_words = list(words_out)
 
             # 3) Diarization: Riva-native for word-timestamp backends; only
-            #    regroup if we have speaker tags on words.
+            #    regroup if we have speaker tags on words. Long-file Parakeet
+            #    passes diarize=False per chunk (line 136) because per-chunk
+            #    speaker tags are not comparable across chunks.
             segments = all_segments
-            if effective_diarize and all_words and any(w.speaker for w in all_words):
+            diarize_applied = bool(
+                effective_diarize and all_words and any(w.speaker for w in all_words)
+            )
+            if diarize_applied:
                 yield _sse({"type": "progress", "stage": "diarize", "pct": 0})
                 segments = asr.regroup_by_speaker(all_words)
                 yield _sse({"type": "progress", "stage": "diarize", "pct": 100})
 
-            # 4) Emit result.
+            # 4) Emit result. `diarization_available` reflects whether the output
+            # actually contains speaker tags, not merely whether the backend
+            # *could* produce them — so chunked-Parakeet runs don't falsely
+            # advertise diarization that was skipped per-chunk.
             text = " ".join(s.text for s in segments if s.text).strip()
             result = TranscriptionResult(
                 language=detected_lang,
@@ -315,7 +323,7 @@ def _pipeline_stream(
                 {
                     "type": "result",
                     **result.to_dict(),
-                    "diarization_available": used_backend.supports_diarization if do_diarize else None,
+                    "diarization_available": diarize_applied if do_diarize else None,
                     "asr_model": used_backend.model_id,
                 }
             )

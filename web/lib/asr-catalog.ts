@@ -1,6 +1,5 @@
 export type AsrModelId =
   | "parakeet-1.1b-rnnt-multilingual"
-  | "parakeet-1.1b-ctc-en-us"
   | "whisper-large-v3";
 
 export type AsrModel = {

@@ -29,38 +29,44 @@ model Folder {
 }
 
 model Transcript {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  folderId    String?
-  folder      Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId String?
+  folder   Folder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
 
-  title       String
-  sourceType  String   // "upload" | "youtube"
-  sourceUrl   String?
-  sourceName  String?
-  audioPath   String
+  title      String
+  sourceType String // "upload" | "youtube"
+  sourceUrl  String?
+  sourceName String?
+  audioPath  String
 
-  language    String?
-  translate   Boolean  @default(false)
-  diarize     Boolean  @default(false)
-  asrModel    String   @default("parakeet-1.1b-rnnt-multilingual")
-  asrFallback Boolean  @default(false)
+  language          String?
+  translate         Boolean @default(false)
+  diarize           Boolean @default(false)
+  // `requestedAsrModel` is the user's original selection; immutable during a
+  // run. `asrModel` is the model that actually produced the output — it may
+  // differ after a Parakeet→Whisper fallback. Retries must use
+  // `requestedAsrModel` so a previous fallback doesn't pin the next attempt
+  // to Whisper.
+  asrModel          String  @default("parakeet-1.1b-rnnt-multilingual")
+  requestedAsrModel String  @default("parakeet-1.1b-rnnt-multilingual")
+  asrFallback       Boolean @default(false)
 
-  status      String   @default("pending") // pending | processing | done | failed
-  progress    Int      @default(0)
-  stage       String?
-  error       String?
+  status   String  @default("pending") // pending | processing | done | failed
+  progress Int     @default(0)
+  stage    String?
+  error    String?
 
   durationSec Float?
-  segments    String?  // JSON-encoded array of segments
+  segments    String? // JSON-encoded array of segments
   text        String?
   summary     String?
-  chapters    String?  // JSON-encoded [{title, start, end}]
-  highlights  String?  // JSON-encoded [{text, start, end}]
+  chapters    String? // JSON-encoded [{title, start, end}]
+  highlights  String? // JSON-encoded [{text, start, end}]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId, createdAt])
   @@index([folderId])
