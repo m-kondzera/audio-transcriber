@@ -25,6 +25,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import audio, asr, diarize, settings, youtube
+from . import insights as insights_mod
 from .asr import Segment, TranscriptionResult, Word
 from .asr.parakeet import UnsupportedLanguageError
 
@@ -157,6 +158,38 @@ def _run_transcribe(
     return segs, wds, detected, fb_backend, fb_info
 
 
+def _emit_insights(result: "TranscriptionResult"):
+    try:
+        yield _sse({"type": "insight", "kind": "summary", "status": "start"})
+        s = insights_mod.summarize(result.text)
+        yield _sse({
+            "type": "insight", "kind": "summary", "status": "done",
+            "data": s.model_dump() if s else None,
+        })
+    except Exception as exc:  # noqa: BLE001
+        yield _sse({"type": "insight", "kind": "summary", "status": "error", "message": str(exc)})
+
+    try:
+        yield _sse({"type": "insight", "kind": "chapters", "status": "start"})
+        c = insights_mod.chapters(result.segments)
+        yield _sse({
+            "type": "insight", "kind": "chapters", "status": "done",
+            "data": [ch.model_dump() for ch in c.chapters] if c else None,
+        })
+    except Exception as exc:  # noqa: BLE001
+        yield _sse({"type": "insight", "kind": "chapters", "status": "error", "message": str(exc)})
+
+    try:
+        yield _sse({"type": "insight", "kind": "highlights", "status": "start"})
+        h = insights_mod.highlights(result.segments)
+        yield _sse({
+            "type": "insight", "kind": "highlights", "status": "done",
+            "data": [x.model_dump() for x in h.highlights] if h else None,
+        })
+    except Exception as exc:  # noqa: BLE001
+        yield _sse({"type": "insight", "kind": "highlights", "status": "error", "message": str(exc)})
+
+
 def _pipeline_stream(
     source_path: Path,
     transcript_id: str,
@@ -220,6 +253,8 @@ def _pipeline_stream(
                     "asr_model": used_backend.model_id,
                 }
             )
+            if settings.INSIGHTS_AUTO and result.segments and result.text:
+                yield from _emit_insights(result)
             yield _sse({"type": "done"})
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
