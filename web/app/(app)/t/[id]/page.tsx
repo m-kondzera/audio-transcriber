@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseSegments } from "@/lib/segments";
+import { parseChapters, parseHighlights } from "@/lib/insights";
 import { TranscriptRunner } from "@/components/transcript-runner";
 import { MoveToFolder } from "@/components/move-to-folder";
 import { RenameTitle } from "@/components/rename-title";
@@ -20,6 +21,8 @@ export default async function TranscriptPage({ params }: Params) {
   if (!t) notFound();
 
   const initialSegments = parseSegments(t.segments);
+  const initialChapters = parseChapters(t.chapters);
+  const initialHighlights = parseHighlights(t.highlights);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -60,6 +63,9 @@ export default async function TranscriptPage({ params }: Params) {
         initialStage={t.stage}
         initialSegments={initialSegments}
         initialError={t.error}
+        initialSummary={t.summary}
+        initialChapters={initialChapters}
+        initialHighlights={initialHighlights}
       />
     </div>
   );

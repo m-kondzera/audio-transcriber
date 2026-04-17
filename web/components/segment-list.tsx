@@ -22,12 +22,14 @@ function speakerColor(speaker: string | null | undefined): string {
 
 export function SegmentList({
   segments,
+  chapters,
   onSeek,
   onEditSegment,
   activeTime,
   editable = false,
 }: {
   segments: Segment[];
+  chapters?: { title: string; start: number }[];
   onSeek?: (sec: number) => void;
   onEditSegment?: (index: number, nextText: string) => void;
   activeTime?: number;
@@ -42,18 +44,43 @@ export function SegmentList({
     el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [activeIdx]);
 
+  const chapterStartBySegmentIndex = new Map<number, string>();
+  if (chapters) {
+    for (const ch of chapters) {
+      let bestIdx = -1;
+      let bestDelta = Infinity;
+      for (let i = 0; i < segments.length; i++) {
+        const d = Math.abs(segments[i].start - ch.start);
+        if (d < bestDelta) {
+          bestDelta = d;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0 && bestDelta <= 0.5) {
+        chapterStartBySegmentIndex.set(bestIdx, ch.title);
+      }
+    }
+  }
+
   return (
     <ol ref={listRef} className="flex flex-col gap-2">
       {segments.map((seg, i) => (
-        <SegmentRow
-          key={i}
-          index={i}
-          segment={seg}
-          active={i === activeIdx}
-          activeTime={activeTime}
-          onSeek={onSeek}
-          onEdit={editable ? onEditSegment : undefined}
-        />
+        <div key={i}>
+          {chapterStartBySegmentIndex.has(i) ? (
+            <div className="mb-2 mt-4 flex items-center gap-2 text-xs uppercase tracking-wide text-accent">
+              <span>{chapterStartBySegmentIndex.get(i)}</span>
+              <div className="h-px flex-1 bg-accent/30" />
+            </div>
+          ) : null}
+          <SegmentRow
+            index={i}
+            segment={seg}
+            active={i === activeIdx}
+            activeTime={activeTime}
+            onSeek={onSeek}
+            onEdit={editable ? onEditSegment : undefined}
+          />
+        </div>
       ))}
     </ol>
   );

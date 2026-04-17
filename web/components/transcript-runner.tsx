@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Segment } from "@/lib/segments";
+import type { Chapter, Highlight } from "@/lib/insights";
 import { SegmentList } from "./segment-list";
 import { ExportMenu } from "./export-menu";
+import { InsightsPanel } from "./insights-panel";
 import { WaveformPlayer, type WaveformHandle } from "./waveform-player";
 
+type InsightKind = "summary" | "chapters" | "highlights";
 type PipelineEvent =
   | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
   | {
@@ -16,6 +19,9 @@ type PipelineEvent =
       segments: Segment[];
       text: string;
     }
+  | { type: "insight"; kind: InsightKind; status: "start" }
+  | { type: "insight"; kind: InsightKind; status: "done"; data: unknown }
+  | { type: "insight"; kind: InsightKind; status: "error"; message: string }
   | { type: "done" }
   | { type: "error"; message: string };
 
@@ -26,6 +32,9 @@ export function TranscriptRunner({
   initialStage,
   initialSegments,
   initialError,
+  initialSummary,
+  initialChapters,
+  initialHighlights,
 }: {
   id: string;
   initialStatus: string;
@@ -33,6 +42,9 @@ export function TranscriptRunner({
   initialStage: string | null;
   initialSegments: Segment[];
   initialError: string | null;
+  initialSummary: string | null;
+  initialChapters: Chapter[];
+  initialHighlights: Highlight[];
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
@@ -41,6 +53,12 @@ export function TranscriptRunner({
   const [segments, setSegments] = useState<Segment[]>(initialSegments);
   const [error, setError] = useState<string | null>(initialError);
   const [currentTime, setCurrentTime] = useState(0);
+  const [summary, setSummary] = useState<string | null>(initialSummary);
+  const [chapters, setChapters] = useState<Chapter[]>(initialChapters);
+  const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
+  const [summaryState, setSummaryState] = useState<"idle" | "loading" | "error">("idle");
+  const [chaptersState, setChaptersState] = useState<"idle" | "loading" | "error">("idle");
+  const [highlightsState, setHighlightsState] = useState<"idle" | "loading" | "error">("idle");
   const waveRef = useRef<WaveformHandle | null>(null);
 
   // Kick off / resume streaming while not yet terminal.
@@ -94,6 +112,34 @@ export function TranscriptRunner({
         setStage(event.stage);
       } else if (event.type === "result") {
         setSegments(event.segments ?? []);
+      } else if (event.type === "insight") {
+        const setter =
+          event.kind === "summary"
+            ? setSummaryState
+            : event.kind === "chapters"
+              ? setChaptersState
+              : setHighlightsState;
+        if (event.status === "start") {
+          setter("loading");
+        } else if (event.status === "error") {
+          setter("error");
+        } else {
+          setter("idle");
+          if (event.kind === "summary") {
+            const s =
+              typeof event.data === "object" &&
+              event.data &&
+              "summary" in (event.data as Record<string, unknown>)
+                ? String((event.data as Record<string, unknown>).summary ?? "")
+                : null;
+            setSummary(s);
+          } else if (event.kind === "chapters") {
+            setChapters(Array.isArray(event.data) ? (event.data as Chapter[]) : []);
+          } else {
+            setHighlights(Array.isArray(event.data) ? (event.data as Highlight[]) : []);
+          }
+        }
+        return;
       } else if (event.type === "done") {
         setStatus("done");
         setProgress(100);
@@ -130,59 +176,133 @@ export function TranscriptRunner({
     [id, segments],
   );
 
+  const regenerate = useCallback(
+    async (kind: "summary" | "chapters" | "highlights") => {
+      const setter =
+        kind === "summary"
+          ? setSummaryState
+          : kind === "chapters"
+            ? setChaptersState
+            : setHighlightsState;
+      setter("loading");
+      try {
+        const res = await fetch(`/api/transcriptions/${id}/insights`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind }),
+        });
+        if (!res.ok || !res.body) throw new Error(await res.text());
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const parts = buf.split("\n\n");
+          buf = parts.pop() ?? "";
+          for (const p of parts) {
+            const line = p.trim();
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload) continue;
+            try {
+              const ev = JSON.parse(payload);
+              if (ev.type === "insight" && ev.status === "done") {
+                if (kind === "summary") {
+                  const s =
+                    typeof ev.data === "object" && ev.data && "summary" in ev.data
+                      ? String(ev.data.summary ?? "")
+                      : null;
+                  setSummary(s);
+                } else if (kind === "chapters") {
+                  setChapters(Array.isArray(ev.data) ? ev.data : []);
+                } else {
+                  setHighlights(Array.isArray(ev.data) ? ev.data : []);
+                }
+                setter("idle");
+              } else if (ev.type === "insight" && ev.status === "error") {
+                setter("error");
+              }
+            } catch {}
+          }
+        }
+      } catch {
+        setter("error");
+      }
+    },
+    [id],
+  );
+
   const isReady = segments.length > 0;
 
   return (
-    <div className="flex flex-1 flex-col px-6 py-6">
-      {status === "processing" || status === "pending" ? (
-        <ProgressPanel stage={stage} progress={progress} />
-      ) : null}
+    <div className="flex flex-1">
+      <div className="flex flex-1 flex-col px-6 py-6">
+        {status === "processing" || status === "pending" ? (
+          <ProgressPanel stage={stage} progress={progress} />
+        ) : null}
 
-      {status === "failed" ? (
-        <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-danger/40 bg-danger/10 p-5 text-sm text-danger">
-          <div className="min-w-0">
-            <div className="font-medium">Transcription failed</div>
-            {error ? <div className="mt-1 break-words font-mono text-xs">{error}</div> : null}
+        {status === "failed" ? (
+          <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-danger/40 bg-danger/10 p-5 text-sm text-danger">
+            <div className="min-w-0">
+              <div className="font-medium">Transcription failed</div>
+              {error ? <div className="mt-1 break-words font-mono text-xs">{error}</div> : null}
+            </div>
+            <button
+              onClick={() => {
+                setStatus("pending");
+                setProgress(0);
+                setStage("starting");
+                setError(null);
+              }}
+              className="shrink-0 rounded-md border border-danger px-3 py-1.5 text-xs font-medium transition hover:bg-danger hover:text-background"
+            >
+              Retry
+            </button>
           </div>
-          <button
-            onClick={() => {
-              setStatus("pending");
-              setProgress(0);
-              setStage("starting");
-              setError(null);
-            }}
-            className="shrink-0 rounded-md border border-danger px-3 py-1.5 text-xs font-medium transition hover:bg-danger hover:text-background"
-          >
-            Retry
-          </button>
-        </div>
-      ) : null}
+        ) : null}
 
-      {isReady ? (
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
-          <div className="min-w-0 flex-1">
-            <WaveformPlayer
-              src={audioSrc}
-              handleRef={waveRef}
-              onTimeUpdate={setCurrentTime}
-            />
+        {isReady ? (
+          <div className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
+            <div className="min-w-0 flex-1">
+              <WaveformPlayer
+                src={audioSrc}
+                handleRef={waveRef}
+                onTimeUpdate={setCurrentTime}
+              />
+            </div>
+            <ExportMenu id={id} />
           </div>
-          <ExportMenu id={id} />
-        </div>
-      ) : null}
+        ) : null}
 
-      {isReady ? (
-        <SegmentList
-          segments={segments}
-          activeTime={currentTime}
+        {isReady ? (
+          <SegmentList
+            segments={segments}
+            chapters={chapters}
+            activeTime={currentTime}
+            onSeek={seekTo}
+            onEditSegment={saveSegment}
+            editable={status === "done"}
+          />
+        ) : status === "done" ? (
+          <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
+            No segments returned.
+          </div>
+        ) : null}
+      </div>
+      {status === "done" ? (
+        <InsightsPanel
+          transcriptId={id}
+          summary={summary}
+          chapters={chapters}
+          highlights={highlights}
+          summaryState={summaryState}
+          chaptersState={chaptersState}
+          highlightsState={highlightsState}
+          onRegenerate={regenerate}
           onSeek={seekTo}
-          onEditSegment={saveSegment}
-          editable={status === "done"}
         />
-      ) : status === "done" ? (
-        <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
-          No segments returned.
-        </div>
       ) : null}
     </div>
   );
