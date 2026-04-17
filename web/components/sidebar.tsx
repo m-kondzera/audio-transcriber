@@ -13,18 +13,18 @@ export async function Sidebar() {
   });
 
   return (
-    <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-border bg-surface">
-      <div className="flex items-center gap-2 px-5 py-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+    <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-border bg-surface/50 backdrop-blur-xl">
+      <div className="flex items-center gap-3 px-5 py-6">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-purple-600 text-white shadow-lg shadow-accent/20">
           <Mic className="h-4 w-4" />
         </div>
-        <span className="text-base font-semibold tracking-tight">Scribe</span>
+        <span className="text-lg font-bold tracking-tight">Scribe</span>
       </div>
 
-      <div className="px-3 pb-2">
+      <div className="px-4 pb-4">
         <Link
           href="/new"
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-indigo-500 px-3 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:scale-[1.02] hover:shadow-lg hover:shadow-accent/25 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" />
           New transcription
@@ -36,8 +36,8 @@ export async function Sidebar() {
           Library
         </NavItem>
 
-        <div className="mt-4 flex items-center justify-between px-3">
-          <span className="text-xs uppercase tracking-wide text-muted">Folders</span>
+        <div className="mt-6 mb-2 flex items-center justify-between px-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Folders</span>
           <NewFolderButton />
         </div>
         {folders.length === 0 ? (
@@ -54,7 +54,7 @@ export async function Sidebar() {
         )}
       </nav>
 
-      <div className="border-t border-border p-3">
+      <div className="border-t border-border/50 p-3">
         <NavItem href="/settings" icon={<Settings className="h-4 w-4" />}>
           Settings
         </NavItem>
@@ -75,10 +75,12 @@ function NavItem({
   return (
     <Link
       href={href}
-      className="flex items-center gap-2 rounded-lg px-3 py-2 text-foreground/80 transition hover:bg-background hover:text-foreground"
+      className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-foreground/70 transition-all hover:bg-white/5 hover:text-foreground hover:shadow-sm"
     >
-      {icon}
-      <span className="flex-1 truncate">{children}</span>
+      <div className="transition-transform duration-200 group-hover:scale-110 group-hover:text-accent">
+        {icon}
+      </div>
+      <span className="flex-1 truncate font-medium transition-transform duration-200 group-hover:translate-x-1">{children}</span>
     </Link>
   );
 }

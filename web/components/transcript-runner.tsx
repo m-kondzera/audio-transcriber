@@ -40,14 +40,14 @@ type InsightKind = "summary" | "chapters" | "highlights";
 type PipelineEvent =
   | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
   | {
-      type: "result";
-      language: string | null;
-      duration_sec: number;
-      segments: Segment[];
-      text: string;
-      diarization_available: boolean | null;
-      asr_model: string;
-    }
+    type: "result";
+    language: string | null;
+    duration_sec: number;
+    segments: Segment[];
+    text: string;
+    diarization_available: boolean | null;
+    asr_model: string;
+  }
   | { type: "asr_fallback"; from: string; to: string; reason: string; detail?: string }
   | { type: "insight"; kind: InsightKind; status: "start" }
   | { type: "insight"; kind: InsightKind; status: "done"; data: unknown }
@@ -133,7 +133,7 @@ export function TranscriptRunner({
           signal: controller.signal,
         });
         if (cancelled) {
-          res.body?.cancel().catch(() => {});
+          res.body?.cancel().catch(() => { });
           return;
         }
         if (!res.ok || !res.body) {
@@ -196,8 +196,8 @@ export function TranscriptRunner({
           if (event.kind === "summary") {
             const s =
               typeof event.data === "object" &&
-              event.data &&
-              "summary" in (event.data as Record<string, unknown>)
+                event.data &&
+                "summary" in (event.data as Record<string, unknown>)
                 ? String((event.data as Record<string, unknown>).summary ?? "")
                 : null;
             setSummary(s);
@@ -226,7 +226,7 @@ export function TranscriptRunner({
       cancelled = true;
       if (reader) {
         // Graceful: close the stream without producing an AbortError.
-        reader.cancel().catch(() => {});
+        reader.cancel().catch(() => { });
       } else {
         // Fetch still pending — abort it so the backend doesn't start a
         // redundant FastAPI call (yt-dlp concurrency → HTTP 416). The
@@ -306,7 +306,7 @@ export function TranscriptRunner({
               } else if (ev.type === "insight" && ev.status === "error") {
                 setter("error");
               }
-            } catch {}
+            } catch { }
           }
         }
       } catch {
@@ -442,7 +442,7 @@ function FallbackBanner({
     <div className="mb-6 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
       <div className="font-medium">
         Ran with {usedLabel} <span className="text-muted">(requested {reqLabel}
-        {reasonText ? ` — ${reasonText}` : ""})</span>
+          {reasonText ? ` — ${reasonText}` : ""})</span>
       </div>
     </div>
   );

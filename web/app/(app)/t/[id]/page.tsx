@@ -26,29 +26,31 @@ export default async function TranscriptPage({ params }: Params) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-border bg-background/80 px-6 backdrop-blur">
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-white/5 bg-background/60 px-6 backdrop-blur-xl shadow-sm">
         <Link
           href="/library"
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted transition hover:text-foreground"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-muted transition-all hover:bg-white/10 hover:text-foreground hover:shadow-sm"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col">
-          <RenameTitle id={t.id} initialTitle={t.title} />
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <span className="uppercase">{t.language ?? "…"}</span>
+          <div className="font-semibold tracking-tight text-foreground/90">
+            <RenameTitle id={t.id} initialTitle={t.title} />
+          </div>
+          <div className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-muted/80 uppercase mt-0.5">
+            <span>{t.language ?? "…"}</span>
             <span>·</span>
-            <span className="font-mono">{formatDuration(t.durationSec)}</span>
+            <span className="font-mono bg-white/5 px-1.5 py-0.5 rounded-md">{formatDuration(t.durationSec)}</span>
             {t.translate ? (
               <>
                 <span>·</span>
-                <span>translated</span>
+                <span className="bg-white/5 px-1.5 py-0.5 rounded-md text-accent">Translated</span>
               </>
             ) : null}
             {t.diarize ? (
               <>
                 <span>·</span>
-                <span>diarized</span>
+                <span className="bg-white/5 px-1.5 py-0.5 rounded-md text-indigo-400">Diarized</span>
               </>
             ) : null}
           </div>

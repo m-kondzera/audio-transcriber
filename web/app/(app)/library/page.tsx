@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Search, Upload } from "lucide-react";
+import { Plus, Search, Sparkles, AudioLines } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatDuration, formatRelative } from "@/lib/format";
@@ -34,23 +34,23 @@ export default async function LibraryPage({
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-border bg-background/80 px-6 backdrop-blur">
-        <h1 className="text-lg font-semibold tracking-tight">Library</h1>
-        <form action="/library" className="relative ml-2 hidden max-w-md flex-1 sm:block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-white/5 bg-background/60 px-6 backdrop-blur-xl shadow-sm">
+        <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">Library</h1>
+        <form action="/library" className="relative ml-4 hidden max-w-md flex-1 sm:block group">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted transition-colors group-focus-within:text-accent" />
           <input
             type="search"
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search transcripts..."
-            className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm outline-none transition focus:border-accent"
+            className="w-full rounded-full border border-white/10 bg-black/20 py-2 pl-10 pr-4 text-sm shadow-inner outline-none transition-all placeholder:text-muted focus:border-accent/50 focus:bg-surface focus:ring-2 focus:ring-accent/20"
           />
           {folderId ? <input type="hidden" name="folderId" value={folderId} /> : null}
         </form>
         <div className="ml-auto">
           <Link
             href="/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-black shadow-md transition-all hover:scale-105 hover:bg-gray-100 active:scale-95"
           >
             <Plus className="h-4 w-4" />
             New
@@ -58,35 +58,39 @@ export default async function LibraryPage({
         </div>
       </header>
 
-      <section className="flex-1 p-6">
+      <section className="flex-1 p-6 lg:p-8">
         {transcripts.length === 0 ? (
           <EmptyState />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {transcripts.map((t) => (
               <li
                 key={t.id}
-                className="group relative rounded-xl border border-border bg-surface p-4 transition hover:border-foreground/20"
+                className="group relative rounded-2xl border border-white/5 bg-surface/40 p-5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-accent/30 hover:bg-surface hover:shadow-xl hover:shadow-accent/10"
               >
                 <Link href={`/t/${t.id}`} className="block">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="line-clamp-2 text-[15px] font-medium leading-snug">
+                    <h3 className="line-clamp-2 text-base font-semibold leading-tight text-foreground/90 transition-colors group-hover:text-foreground">
                       {t.title}
                     </h3>
                     <StatusBadge status={t.status} progress={t.progress} />
                   </div>
-                  <p className="mt-3 line-clamp-3 text-sm text-muted">
-                    {t.text || (t.status === "processing" ? "Transcribing…" : "—")}
+                  <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted transition-colors group-hover:text-muted/80">
+                    {t.text || (t.status === "processing" ? "Transcribing your audio..." : "—")}
                   </p>
-                  <div className="mt-4 flex items-center gap-3 text-xs text-muted">
-                    <span>{t.language?.toUpperCase() ?? "…"}</span>
-                    <span>·</span>
-                    <span className="font-mono">{formatDuration(t.durationSec)}</span>
-                    <span>·</span>
-                    <span>{formatRelative(t.createdAt)}</span>
+                  <div className="mt-5 flex items-center gap-3 text-xs font-medium text-muted/70">
+                    <span className="flex items-center gap-1 rounded-md bg-white/5 px-2 py-1">
+                      {t.language?.toUpperCase() ?? "—"}
+                    </span>
+                    <span className="flex items-center gap-1 rounded-md bg-white/5 px-2 py-1 font-mono">
+                      {formatDuration(t.durationSec)}
+                    </span>
+                    <span className="ml-auto">
+                      {formatRelative(t.createdAt)}
+                    </span>
                   </div>
                 </Link>
-                <div className="absolute right-3 top-3 opacity-0 transition group-hover:opacity-100">
+                <div className="absolute right-3 top-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                   <DeleteTranscriptButton id={t.id} />
                 </div>
               </li>
@@ -101,47 +105,57 @@ export default async function LibraryPage({
 function StatusBadge({ status, progress }: { status: string; progress: number }) {
   if (status === "done") {
     return (
-      <span className="rounded-md bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">
-        done
+      <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400 border border-emerald-500/20">
+        <Sparkles className="h-3 w-3" />
+        Done
       </span>
     );
   }
   if (status === "processing") {
     return (
-      <span className="rounded-md bg-foreground/10 px-2 py-0.5 text-[11px] font-medium">
-        {progress}%
+      <span className="relative flex overflow-hidden items-center gap-1.5 rounded-full bg-accent/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-accent border border-accent/20">
+        <div className="absolute inset-0 bg-accent/10 w-full animate-pulse" />
+        <span className="relative z-10 flex items-center gap-1">
+          <div className="h-1.5 w-1.5 rounded-full bg-accent animate-ping" />
+          {progress}%
+        </span>
       </span>
     );
   }
   if (status === "failed") {
     return (
-      <span className="rounded-md bg-danger/15 px-2 py-0.5 text-[11px] font-medium text-danger">
-        failed
+      <span className="flex items-center gap-1.5 rounded-full bg-danger/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-danger border border-danger/20">
+        Failed
       </span>
     );
   }
   return (
-    <span className="rounded-md bg-foreground/10 px-2 py-0.5 text-[11px] font-medium text-muted">
-      pending
+    <span className="flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted border border-white/10">
+      Pending
     </span>
   );
 }
 
 function EmptyState() {
   return (
-    <div className="mx-auto mt-16 flex max-w-md flex-col items-center rounded-xl border border-dashed border-border p-10 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface">
-        <Upload className="h-5 w-5 text-muted" />
+    <div className="glass-panel mx-auto mt-20 flex max-w-lg flex-col items-center rounded-3xl p-12 text-center shadow-2xl relative overflow-hidden">
+      <div className="absolute -top-24 -right-24 w-48 h-48 bg-accent/20 rounded-full blur-3xl"></div>
+      <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl"></div>
+      
+      <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-surface to-white/5 shadow-xl border border-white/10 mb-6">
+        <AudioLines className="h-10 w-10 text-accent animate-pulse" />
       </div>
-      <h2 className="mt-4 text-base font-semibold">No transcripts yet</h2>
-      <p className="mt-1 text-sm text-muted">
-        Upload your first audio file or paste a YouTube URL.
+      
+      <h2 className="relative text-2xl font-bold tracking-tight text-foreground">No transcripts yet</h2>
+      <p className="relative mt-3 text-base text-muted/80 max-w-[280px]">
+        Upload your first audio file or paste a YouTube URL to get started.
       </p>
+      
       <Link
         href="/new"
-        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90"
+        className="relative mt-8 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-indigo-500 px-6 py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl hover:shadow-accent/30 active:scale-95"
       >
-        <Plus className="h-4 w-4" />
+        <Plus className="h-5 w-5" />
         New transcription
       </Link>
     </div>

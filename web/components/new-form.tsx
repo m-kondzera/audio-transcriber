@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { UploadCloud, Link as LinkIcon, Loader2 } from "lucide-react";
+import { UploadCloud, Link as LinkIcon, Loader2, Play } from "lucide-react";
 import { ASR_MODELS, DEFAULT_MODEL_ID, LANGUAGE_LABELS, getModel } from "@/lib/asr-catalog";
 
 type Mode = "upload" | "youtube";
@@ -39,6 +39,7 @@ export function NewTranscriptionForm() {
   const [diarize, setDiarize] = useState(initialPrefs.diarize);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -52,7 +53,6 @@ export function NewTranscriptionForm() {
 
   const currentModel = getModel(model);
 
-  // If the user's saved language isn't valid for the selected model, reset it.
   useEffect(() => {
     if (!currentModel.languages.includes(language)) {
       setLanguage(currentModel.languages[0] ?? "multi");
@@ -61,8 +61,19 @@ export function NewTranscriptionForm() {
     if (diarize && !currentModel.supportsDiarization) setDiarize(false);
   }, [currentModel, language, translate, diarize]);
 
+  const onDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(true);
+  }, []);
+
+  const onDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+  }, []);
+
   const onDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
+    setDragActive(false);
     const f = e.dataTransfer.files?.[0];
     if (f) setFile(f);
   }, []);
@@ -71,11 +82,11 @@ export function NewTranscriptionForm() {
     setError(null);
 
     if (mode === "upload" && !file) {
-      setError("Pick an audio file first.");
+      setError("Please select an audio file first.");
       return;
     }
     if (mode === "youtube" && !url.trim()) {
-      setError("Paste a YouTube URL.");
+      setError("Please paste a valid YouTube URL.");
       return;
     }
 
@@ -88,7 +99,7 @@ export function NewTranscriptionForm() {
         const form = new FormData();
         form.append("file", file);
         const up = await fetch("/api/upload", { method: "POST", body: form });
-        if (!up.ok) throw new Error((await up.text()) || "upload failed");
+        if (!up.ok) throw new Error((await up.text()) || "Upload failed");
         const uploaded = (await up.json()) as { sourcePath: string; sourceName: string };
         sourcePath = uploaded.sourcePath;
         sourceName = uploaded.sourceName;
@@ -109,24 +120,28 @@ export function NewTranscriptionForm() {
           asrModel: model,
         }),
       });
-      if (!create.ok) throw new Error((await create.text()) || "create failed");
+      if (!create.ok) throw new Error((await create.text()) || "Creation failed");
       const { id } = (await create.json()) as { id: string };
       router.push(`/t/${id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "unknown error");
+      setError(err instanceof Error ? err.message : "An unknown error occurred");
       setBusy(false);
     }
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex gap-2">
+    <div className="glass-panel mx-auto flex w-full max-w-2xl flex-col gap-8 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+      {/* Background ambient light */}
+      <div className="absolute -top-32 -left-32 w-64 h-64 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
+      
+      {/* Segmented Control for Mode */}
+      <div className="relative z-10 flex w-full rounded-2xl border border-white/10 bg-black/20 p-1 shadow-inner">
         <ModeTab
           active={mode === "upload"}
           onClick={() => setMode("upload")}
           icon={<UploadCloud className="h-4 w-4" />}
         >
-          Upload file
+          Upload File
         </ModeTab>
         <ModeTab
           active={mode === "youtube"}
@@ -137,50 +152,61 @@ export function NewTranscriptionForm() {
         </ModeTab>
       </div>
 
-      {mode === "upload" ? (
-        <div
-          onDrop={onDrop}
-          onDragOver={(e) => e.preventDefault()}
-          onClick={() => fileInputRef.current?.click()}
-          className="cursor-pointer rounded-xl border-2 border-dashed border-border bg-surface p-10 text-center transition hover:border-accent"
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.flac,.opus,.webm,.mp4,.mov"
-            className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-background">
-            <UploadCloud className="h-5 w-5 text-muted" />
+      <div className="relative z-10">
+        {mode === "upload" ? (
+          <div
+            onDrop={onDrop}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onClick={() => fileInputRef.current?.click()}
+            className={`group flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed p-12 text-center transition-all duration-300 ${
+              dragActive
+                ? "border-accent bg-accent/5 scale-[1.02]"
+                : "border-white/10 bg-surface/30 hover:border-accent/40 hover:bg-surface/50"
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.flac,.opus,.webm,.mp4,.mov"
+              className="hidden"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-surface to-white/5 shadow-lg border border-white/10 transition-transform duration-300 group-hover:scale-110 group-hover:shadow-accent/20">
+              <UploadCloud className={`h-7 w-7 transition-colors ${dragActive ? "text-accent" : "text-muted group-hover:text-foreground"}`} />
+            </div>
+            <div className="mt-6 text-base font-bold text-foreground">
+              {file ? (
+                <span className="text-accent">{file.name}</span>
+              ) : (
+                "Drop an audio file or click to browse"
+              )}
+            </div>
+            <p className="mt-2 text-sm text-muted max-w-[280px]">
+              WAV, MP3, M4A, OGG, FLAC, OPUS, WEBM, MP4 supported
+            </p>
           </div>
-          <div className="mt-4 text-sm font-medium">
-            {file ? file.name : "Drop an audio file or click to browse"}
+        ) : (
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-semibold tracking-wide text-foreground/80 pl-1">YouTube URL</label>
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
+              className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-base outline-none shadow-inner transition-all focus:border-accent/50 focus:bg-surface/50 focus:ring-2 focus:ring-accent/20 placeholder:text-muted"
+            />
           </div>
-          <p className="mt-1 text-xs text-muted">
-            WAV, MP3, M4A, OGG, FLAC, OPUS, WEBM, MP4 — we'll convert for you
-          </p>
-        </div>
-      ) : (
-        <div>
-          <label className="block text-sm font-medium">YouTube URL</label>
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://www.youtube.com/watch?v=..."
-            className="mt-2 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
-          />
-        </div>
-      )}
+        )}
+      </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-sm lg:col-span-2">
-          <span className="text-xs uppercase tracking-wide text-muted">Model</span>
+      <div className="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-muted pl-1">AI Model</label>
           <select
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+            className="w-full rounded-xl border border-white/10 bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
           >
             {ASR_MODELS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -188,14 +214,14 @@ export function NewTranscriptionForm() {
               </option>
             ))}
           </select>
-        </label>
+        </div>
 
-        <label className="text-sm lg:col-span-2">
-          <span className="text-xs uppercase tracking-wide text-muted">Source language</span>
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-muted pl-1">Source Language</label>
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+            className="w-full rounded-xl border border-white/10 bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
           >
             {currentModel.languages.map((code) => (
               <option key={code} value={code}>
@@ -203,41 +229,48 @@ export function NewTranscriptionForm() {
               </option>
             ))}
           </select>
-        </label>
+        </div>
 
-        {currentModel.supportsTranslate ? (
-          <Toggle
-            label="Translate to English"
-            description="Whisper's translate task"
-            checked={translate}
-            onChange={setTranslate}
-          />
-        ) : null}
-
-        {currentModel.supportsDiarization ? (
-          <Toggle
-            label="Speaker diarization"
-            description="Label who said what"
-            checked={diarize}
-            onChange={setDiarize}
-          />
+        {currentModel.supportsTranslate || currentModel.supportsDiarization ? (
+          <div className="col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+            {currentModel.supportsTranslate && (
+              <Toggle
+                label="Translate to English"
+                description="Whisper's native translation"
+                checked={translate}
+                onChange={setTranslate}
+              />
+            )}
+            {currentModel.supportsDiarization && (
+              <Toggle
+                label="Speaker Diarization"
+                description="Label who said what"
+                checked={diarize}
+                onChange={setDiarize}
+              />
+            )}
+          </div>
         ) : null}
       </div>
 
       {error ? (
-        <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+        <div className="relative z-10 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm font-medium text-danger shadow-sm">
           {error}
         </div>
       ) : null}
 
-      <div className="flex items-center justify-end">
+      <div className="relative z-10 mt-2">
         <button
           onClick={submit}
           disabled={busy}
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition hover:opacity-90 disabled:opacity-50"
+          className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent to-indigo-500 py-4 text-base font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-accent/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Transcribe
+          {busy ? (
+            <Loader2 className="h-5 w-5 animate-spin" />
+          ) : (
+            <Play className="h-5 w-5 fill-white" />
+          )}
+          {busy ? "Starting Transcription..." : "Start Transcription"}
         </button>
       </div>
     </div>
@@ -258,12 +291,11 @@ function ModeTab({
   return (
     <button
       onClick={onClick}
-      className={
-        "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition " +
-        (active
-          ? "bg-surface text-foreground"
-          : "text-muted hover:bg-surface hover:text-foreground")
-      }
+      className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-all duration-200 ${
+        active
+          ? "bg-surface text-foreground shadow-md border border-white/5"
+          : "text-muted hover:text-foreground hover:bg-white/5 border border-transparent"
+      }`}
     >
       {icon}
       {children}
@@ -283,17 +315,24 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface p-3 transition hover:border-foreground/20">
+    <label className="group flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/5 bg-surface/40 p-4 transition-all hover:border-white/10 hover:bg-surface/60">
       <input
         type="checkbox"
+        className="sr-only"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
       />
-      <span>
-        <span className="block text-sm font-medium">{label}</span>
-        {description ? <span className="block text-xs text-muted">{description}</span> : null}
-      </span>
+      <div className="flex flex-col">
+        <span className="text-sm font-bold text-foreground/90 group-hover:text-foreground">{label}</span>
+        {description ? <span className="mt-0.5 text-xs text-muted/80">{description}</span> : null}
+      </div>
+      <div className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-300 ease-in-out ${checked ? 'bg-accent' : 'bg-black/30'}`}>
+        <span
+          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-300 ease-in-out ${
+            checked ? "translate-x-6" : "translate-x-1"
+          }`}
+        />
+      </div>
     </label>
   );
 }
