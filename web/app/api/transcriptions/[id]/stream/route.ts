@@ -8,6 +8,12 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+type InsightKind = "summary" | "chapters" | "highlights";
+type InsightEvent =
+  | { type: "insight"; kind: InsightKind; status: "start" }
+  | { type: "insight"; kind: InsightKind; status: "done"; data: unknown }
+  | { type: "insight"; kind: InsightKind; status: "error"; message: string };
+
 type PipelineEvent =
   | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
   | {
@@ -20,6 +26,7 @@ type PipelineEvent =
       asr_model: string;
     }
   | { type: "asr_fallback"; from: string; to: string; reason: string; detail?: string }
+  | InsightEvent
   | { type: "done" }
   | { type: "error"; message: string };
 
@@ -177,6 +184,22 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
         asrModel: event.asr_model,
       },
     });
+    return;
+  }
+  if (event.type === "insight" && event.status === "done") {
+    if (event.kind === "summary") {
+      const value =
+        typeof event.data === "object" && event.data && "summary" in (event.data as Record<string, unknown>)
+          ? String((event.data as Record<string, unknown>).summary ?? "")
+          : null;
+      await prisma.transcript.update({ where: { id }, data: { summary: value } });
+    } else if (event.kind === "chapters") {
+      const payload = event.data == null ? null : JSON.stringify(event.data);
+      await prisma.transcript.update({ where: { id }, data: { chapters: payload } });
+    } else if (event.kind === "highlights") {
+      const payload = event.data == null ? null : JSON.stringify(event.data);
+      await prisma.transcript.update({ where: { id }, data: { highlights: payload } });
+    }
     return;
   }
   if (event.type === "done") {
