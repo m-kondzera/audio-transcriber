@@ -28,6 +28,7 @@ from . import audio, asr, diarize, settings, youtube
 from . import insights as insights_mod
 from .asr import Segment, TranscriptionResult, Word
 from .asr.parakeet import UnsupportedLanguageError
+from .llm import health_check as _llm_health
 
 
 app = FastAPI(title="audio-transcriber api", version="0.2.0")
@@ -53,6 +54,9 @@ def health() -> dict:
         "riva_configured": bool(settings.NVIDIA_API_KEY),
         "asr_models": asr.ids(),
         "default_asr_model": settings.DEFAULT_ASR_MODEL,
+        "llm_reachable": _llm_health(),
+        "llm_model": settings.LLM_MODEL,
+        "insights_auto": settings.INSIGHTS_AUTO,
     }
 
 

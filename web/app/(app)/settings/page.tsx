@@ -4,7 +4,11 @@ type Backend = {
   ok: boolean;
   storage: string;
   riva_configured: boolean;
-  diarization_enabled: boolean;
+  asr_models: string[];
+  default_asr_model: string;
+  llm_reachable: boolean;
+  llm_model: string;
+  insights_auto: boolean;
 };
 
 async function fetchBackend(): Promise<Backend | null> {
@@ -56,7 +60,7 @@ export default async function SettingsPage() {
 
           <Section title="Transcription">
             <Row
-              label="NVIDIA Riva (whisper-large-v3)"
+              label="NVIDIA Riva"
               value={
                 backend?.riva_configured ? (
                   <Badge kind="ok">configured</Badge>
@@ -65,46 +69,49 @@ export default async function SettingsPage() {
                 )
               }
             />
+            <Row
+              label="Default model"
+              value={<code className="font-mono text-xs">{backend?.default_asr_model ?? "—"}</code>}
+            />
+            <Row
+              label="Registered backends"
+              value={
+                <span className="text-xs text-muted">
+                  {(backend?.asr_models ?? []).join(", ") || "—"}
+                </span>
+              }
+            />
           </Section>
 
-          <Section title="Diarization">
+          <Section title="Insights">
             <Row
-              label="pyannote.audio (speaker labels)"
+              label="LLM endpoint"
               value={
-                backend?.diarization_enabled ? (
-                  <Badge kind="ok">enabled</Badge>
+                backend?.llm_reachable ? (
+                  <Badge kind="ok">online</Badge>
                 ) : (
-                  <Badge kind="muted">disabled</Badge>
+                  <Badge kind="warn">unreachable</Badge>
                 )
               }
             />
-            {!backend?.diarization_enabled ? (
-              <div className="mt-2 rounded-lg border border-border bg-background p-4 text-xs leading-relaxed text-muted">
-                <div className="mb-1 font-medium text-foreground">Enable diarization:</div>
-                <ol className="list-decimal space-y-1 pl-4">
-                  <li>
-                    Get a HuggingFace access token at{" "}
-                    <code className="font-mono text-[11px]">huggingface.co/settings/tokens</code>.
-                  </li>
-                  <li>
-                    Accept the user agreement for{" "}
-                    <code className="font-mono text-[11px]">pyannote/speaker-diarization-3.1</code>{" "}
-                    and <code className="font-mono text-[11px]">pyannote/segmentation-3.0</code>.
-                  </li>
-                  <li>
-                    Install deps in the api venv:{" "}
-                    <code className="font-mono text-[11px]">
-                      pip install pyannote.audio torch
-                    </code>
-                    .
-                  </li>
-                  <li>
-                    Set <code className="font-mono text-[11px]">HF_TOKEN</code> in{" "}
-                    <code className="font-mono text-[11px]">api/.env</code> and restart.
-                  </li>
-                </ol>
-              </div>
-            ) : null}
+            <Row
+              label="Model"
+              value={<code className="font-mono text-xs">{backend?.llm_model ?? "—"}</code>}
+            />
+            <Row
+              label="Auto-generate on completion"
+              value={
+                <Badge kind={backend?.insights_auto ? "ok" : "muted"}>
+                  {backend?.insights_auto ? "on" : "off"}
+                </Badge>
+              }
+            />
+            <div className="mt-2 rounded-lg border border-border bg-background p-4 text-xs leading-relaxed text-muted">
+              Change via <code className="font-mono text-[11px]">LLM_MODEL</code>,{" "}
+              <code className="font-mono text-[11px]">LLM_BASE_URL</code>, and{" "}
+              <code className="font-mono text-[11px]">INSIGHTS_AUTO</code> in{" "}
+              <code className="font-mono text-[11px]">api/.env</code>.
+            </div>
           </Section>
         </div>
       </div>
