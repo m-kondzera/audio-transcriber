@@ -66,3 +66,100 @@ def summarize(text: str) -> SummaryResult | None:
         except (ValidationError, ValueError, json.JSONDecodeError):
             continue
     return None
+
+
+SNAP_TOL = 0.5
+
+
+def _snap_to_boundary(t: float, boundaries: list[float], tol: float = SNAP_TOL) -> float | None:
+    """Return the closest boundary within `tol`, else None."""
+    if not boundaries:
+        return None
+    best = min(boundaries, key=lambda b: abs(b - t))
+    return best if abs(best - t) <= tol else None
+
+
+class ChapterItem(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    start: float
+    end: float
+
+
+class ChaptersResult(BaseModel):
+    chapters: list[ChapterItem]
+
+
+def chapters(segments: list[Segment]) -> ChaptersResult | None:
+    if not segments:
+        return ChaptersResult(chapters=[])
+    # Ask the LLM for 3–10 chapters over the transcript outline.
+    outline = [
+        {"i": i, "start": round(s.start, 2), "end": round(s.end, 2), "text": s.text[:200]}
+        for i, s in enumerate(segments)
+    ]
+    prompt = (
+        "You are chaptering a transcript. Produce 3 to 10 chapters total. "
+        "Each chapter title is <= 8 words, matches the source language. "
+        "Pick a start/end that aligns with the outline's start/end times.\n\n"
+        'Respond as JSON: {"chapters":[{"title":"...","start":<sec>,"end":<sec>}, ...]}\n\n'
+        "Outline (index | start | end | text):\n"
+        + "\n".join(f"{o['i']} | {o['start']} | {o['end']} | {o['text']}" for o in outline)
+    )
+    boundaries = [s.start for s in segments] + [segments[-1].end]
+    for attempt in (False, True):
+        raw = _chat(prompt, strict=attempt)
+        try:
+            parsed = ChaptersResult.model_validate(_parse_json(raw))
+        except (ValidationError, ValueError, json.JSONDecodeError):
+            continue
+        cleaned: list[ChapterItem] = []
+        for ch in parsed.chapters:
+            snapped_start = _snap_to_boundary(ch.start, boundaries)
+            if snapped_start is None:
+                continue
+            cleaned.append(ChapterItem(
+                title=ch.title, start=snapped_start,
+                end=max(snapped_start, ch.end),
+            ))
+        if 3 <= len(cleaned) <= 10:
+            return ChaptersResult(chapters=cleaned)
+    return None
+
+
+class HighlightItem(BaseModel):
+    text: str = Field(min_length=1)
+    start: float
+    end: float
+
+
+class HighlightsResult(BaseModel):
+    highlights: list[HighlightItem]
+
+
+def highlights(segments: list[Segment]) -> HighlightsResult | None:
+    if not segments:
+        return HighlightsResult(highlights=[])
+    body = [
+        {"i": i, "start": round(s.start, 2), "end": round(s.end, 2), "text": s.text}
+        for i, s in enumerate(segments)
+    ]
+    prompt = (
+        "Pick 3 to 5 short verbatim quotes from this transcript. "
+        "Each quote MUST appear exactly (character-for-character) in one of the "
+        "segment texts below. Keep quotes <= 160 characters. Use the start/end "
+        "of the segment the quote comes from.\n\n"
+        'Respond as JSON: {"highlights":[{"text":"...","start":<sec>,"end":<sec>}, ...]}\n\n'
+        "Segments (i | start | end | text):\n"
+        + "\n".join(f"{b['i']} | {b['start']} | {b['end']} | {b['text']}" for b in body)
+    )
+    all_text = " ".join(s.text for s in segments)
+    for attempt in (False, True):
+        raw = _chat(prompt, strict=attempt)
+        try:
+            parsed = HighlightsResult.model_validate(_parse_json(raw))
+        except (ValidationError, ValueError, json.JSONDecodeError):
+            continue
+        cleaned = [h for h in parsed.highlights if h.text in all_text]
+        if 3 <= len(cleaned) <= 5:
+            return HighlightsResult(highlights=cleaned)
+    return None
