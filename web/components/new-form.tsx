@@ -26,7 +26,7 @@ export function NewTranscriptionForm() {
     try {
       const raw = window.localStorage.getItem(LS_KEY);
       if (raw) return { model: DEFAULT_MODEL_ID, language: "multi", translate: false, diarize: false, ...JSON.parse(raw) };
-    } catch {}
+    } catch { }
     return { model: DEFAULT_MODEL_ID, language: "multi", translate: false, diarize: false };
   })();
 
@@ -48,7 +48,7 @@ export function NewTranscriptionForm() {
         LS_KEY,
         JSON.stringify({ model, language, translate, diarize }),
       );
-    } catch {}
+    } catch { }
   }, [model, language, translate, diarize]);
 
   const currentModel = getModel(model);
@@ -133,9 +133,9 @@ export function NewTranscriptionForm() {
     <div className="glass-panel mx-auto flex w-full max-w-2xl flex-col gap-8 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
       {/* Background ambient light */}
       <div className="absolute -top-32 -left-32 w-64 h-64 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
-      
+
       {/* Segmented Control for Mode */}
-      <div className="relative z-10 flex w-full rounded-2xl border border-white/10 bg-black/20 p-1 shadow-inner">
+      <div className="relative z-10 flex w-full rounded-2xl border border-[var(--overlay-2)] bg-[var(--overlay-3)] p-1 shadow-inner">
         <ModeTab
           active={mode === "upload"}
           onClick={() => setMode("upload")}
@@ -159,11 +159,10 @@ export function NewTranscriptionForm() {
             onDragOver={onDragOver}
             onDragLeave={onDragLeave}
             onClick={() => fileInputRef.current?.click()}
-            className={`group flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed p-12 text-center transition-all duration-300 ${
-              dragActive
+            className={`group flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed p-12 text-center transition-all duration-300 ${dragActive
                 ? "border-accent bg-accent/5 scale-[1.02]"
-                : "border-white/10 bg-surface/30 hover:border-accent/40 hover:bg-surface/50"
-            }`}
+                : "border-[var(--overlay-2)] bg-surface/30 hover:border-accent/40 hover:bg-surface/50"
+              }`}
           >
             <input
               ref={fileInputRef}
@@ -172,7 +171,7 @@ export function NewTranscriptionForm() {
               className="hidden"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-surface to-white/5 shadow-lg border border-white/10 transition-transform duration-300 group-hover:scale-110 group-hover:shadow-accent/20">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-surface to-[var(--overlay-1)] shadow-lg border border-[var(--overlay-2)] transition-transform duration-300 group-hover:scale-110 group-hover:shadow-accent/20">
               <UploadCloud className={`h-7 w-7 transition-colors ${dragActive ? "text-accent" : "text-muted group-hover:text-foreground"}`} />
             </div>
             <div className="mt-6 text-base font-bold text-foreground">
@@ -194,7 +193,7 @@ export function NewTranscriptionForm() {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://www.youtube.com/watch?v=..."
-              className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-base outline-none shadow-inner transition-all focus:border-accent/50 focus:bg-surface/50 focus:ring-2 focus:ring-accent/20 placeholder:text-muted"
+              className="w-full rounded-2xl border border-[var(--overlay-2)] bg-[var(--overlay-3)] px-4 py-4 text-base outline-none shadow-inner transition-all focus:border-accent/50 focus:bg-surface/50 focus:ring-2 focus:ring-accent/20 placeholder:text-muted"
             />
           </div>
         )}
@@ -206,7 +205,7 @@ export function NewTranscriptionForm() {
           <select
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
+            className="w-full rounded-xl border border-[var(--overlay-2)] bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
           >
             {ASR_MODELS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -221,7 +220,7 @@ export function NewTranscriptionForm() {
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
+            className="w-full rounded-xl border border-[var(--overlay-2)] bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
           >
             {currentModel.languages.map((code) => (
               <option key={code} value={code}>
@@ -263,12 +262,12 @@ export function NewTranscriptionForm() {
         <button
           onClick={submit}
           disabled={busy}
-          className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent to-indigo-500 py-4 text-base font-bold text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl hover:shadow-accent/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-accent to-[#00c97e] py-4 text-base font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_12px_30px_-8px_rgba(0,226,142,0.5)] transition-all hover:scale-[1.02] hover:shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_16px_40px_-10px_rgba(0,226,142,0.65)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
         >
           {busy ? (
             <Loader2 className="h-5 w-5 animate-spin" />
           ) : (
-            <Play className="h-5 w-5 fill-white" />
+            <Play className="h-5 w-5 fill-accent-foreground" />
           )}
           {busy ? "Starting Transcription..." : "Start Transcription"}
         </button>
@@ -291,11 +290,10 @@ function ModeTab({
   return (
     <button
       onClick={onClick}
-      className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-all duration-200 ${
-        active
-          ? "bg-surface text-foreground shadow-md border border-white/5"
-          : "text-muted hover:text-foreground hover:bg-white/5 border border-transparent"
-      }`}
+      className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-all duration-200 ${active
+          ? "bg-surface text-foreground shadow-md border border-[var(--overlay-1)]"
+          : "text-muted hover:text-foreground hover:bg-[var(--overlay-1)] border border-transparent"
+        }`}
     >
       {icon}
       {children}
@@ -315,7 +313,7 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="group flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/5 bg-surface/40 p-4 transition-all hover:border-white/10 hover:bg-surface/60">
+    <label className="group flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-[var(--overlay-1)] bg-surface/40 p-4 transition-all hover:border-[var(--overlay-2)] hover:bg-surface/60">
       <input
         type="checkbox"
         className="sr-only"
@@ -326,13 +324,13 @@ function Toggle({
         <span className="text-sm font-bold text-foreground/90 group-hover:text-foreground">{label}</span>
         {description ? <span className="mt-0.5 text-xs text-muted/80">{description}</span> : null}
       </div>
-      <div className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-300 ease-in-out ${checked ? 'bg-accent' : 'bg-black/30'}`}>
+      <div className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-300 ease-in-out ${checked ? 'bg-accent' : 'bg-[var(--overlay-3)]'}`}>
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-300 ease-in-out ${
-            checked ? "translate-x-6" : "translate-x-1"
-          }`}
+          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-300 ease-in-out ${checked ? "translate-x-6" : "translate-x-1"
+            }`}
         />
       </div>
     </label>
   );
 }
+

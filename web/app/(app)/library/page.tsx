@@ -21,11 +21,11 @@ export default async function LibraryPage({
       ...(folderId ? { folderId } : {}),
       ...(q
         ? {
-            OR: [
-              { title: { contains: q } },
-              { text: { contains: q } },
-            ],
-          }
+          OR: [
+            { title: { contains: q } },
+            { text: { contains: q } },
+          ],
+        }
         : {}),
     },
     orderBy: { createdAt: "desc" },
@@ -34,8 +34,8 @@ export default async function LibraryPage({
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-white/5 bg-background/60 px-6 backdrop-blur-xl shadow-sm">
-        <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent">Library</h1>
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-[var(--overlay-1)] bg-background/60 px-6 backdrop-blur-xl shadow-sm">
+        <h1 className="text-xl font-bold tracking-tight text-foreground">Library</h1>
         <form action="/library" className="relative ml-4 hidden max-w-md flex-1 sm:block group">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted transition-colors group-focus-within:text-accent" />
           <input
@@ -43,17 +43,18 @@ export default async function LibraryPage({
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search transcripts..."
-            className="w-full rounded-full border border-white/10 bg-black/20 py-2 pl-10 pr-4 text-sm shadow-inner outline-none transition-all placeholder:text-muted focus:border-accent/50 focus:bg-surface focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-full border border-[var(--overlay-2)] bg-[var(--overlay-3)] py-2 pl-10 pr-4 text-sm shadow-inner outline-none transition-all placeholder:text-muted focus:border-accent/50 focus:bg-surface focus:ring-2 focus:ring-accent/20"
           />
           {folderId ? <input type="hidden" name="folderId" value={folderId} /> : null}
         </form>
         <div className="ml-auto">
           <Link
             href="/new"
-            className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-black shadow-md transition-all hover:scale-105 hover:bg-gray-100 active:scale-95"
+            className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-b from-accent to-[#00c97e] px-5 py-2.5 text-sm font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_8px_20px_-6px_rgba(0,226,142,0.5)] transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_12px_28px_-8px_rgba(0,226,142,0.65)] active:scale-[0.97]"
           >
-            <Plus className="h-4 w-4" />
-            New
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent" />
+            <Plus className="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
+            <span className="relative z-10">New</span>
           </Link>
         </div>
       </header>
@@ -66,7 +67,7 @@ export default async function LibraryPage({
             {transcripts.map((t) => (
               <li
                 key={t.id}
-                className="group relative rounded-2xl border border-white/5 bg-surface/40 p-5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-accent/30 hover:bg-surface hover:shadow-xl hover:shadow-accent/10"
+                className="group relative rounded-2xl border border-[var(--overlay-1)] bg-surface/40 p-5 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-accent/30 hover:bg-surface hover:shadow-xl hover:shadow-accent/10"
               >
                 <Link href={`/t/${t.id}`} className="block">
                   <div className="flex items-start justify-between gap-3">
@@ -79,18 +80,18 @@ export default async function LibraryPage({
                     {t.text || (t.status === "processing" ? "Transcribing your audio..." : "—")}
                   </p>
                   <div className="mt-5 flex items-center gap-3 text-xs font-medium text-muted/70">
-                    <span className="flex items-center gap-1 rounded-md bg-white/5 px-2 py-1">
+                    <span className="flex items-center gap-1 rounded-md bg-[var(--overlay-1)] px-2 py-1">
                       {t.language?.toUpperCase() ?? "—"}
                     </span>
-                    <span className="flex items-center gap-1 rounded-md bg-white/5 px-2 py-1 font-mono">
+                    <span className="flex items-center gap-1 rounded-md bg-[var(--overlay-1)] px-2 py-1 font-mono">
                       {formatDuration(t.durationSec)}
                     </span>
-                    <span className="ml-auto">
+                    <span className="ml-auto transition-all duration-300 group-hover:opacity-0 group-hover:translate-x-2">
                       {formatRelative(t.createdAt)}
                     </span>
                   </div>
                 </Link>
-                <div className="absolute right-3 top-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                <div className="absolute right-4 bottom-4 opacity-0 transition-all duration-300 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0 z-20">
                   <DeleteTranscriptButton id={t.id} />
                 </div>
               </li>
@@ -130,7 +131,7 @@ function StatusBadge({ status, progress }: { status: string; progress: number })
     );
   }
   return (
-    <span className="flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted border border-white/10">
+    <span className="flex items-center gap-1.5 rounded-full bg-[var(--overlay-1)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-muted border border-[var(--overlay-2)]">
       Pending
     </span>
   );
@@ -140,20 +141,20 @@ function EmptyState() {
   return (
     <div className="glass-panel mx-auto mt-20 flex max-w-lg flex-col items-center rounded-3xl p-12 text-center shadow-2xl relative overflow-hidden">
       <div className="absolute -top-24 -right-24 w-48 h-48 bg-accent/20 rounded-full blur-3xl"></div>
-      <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl"></div>
-      
-      <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-surface to-white/5 shadow-xl border border-white/10 mb-6">
+      <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl"></div>
+
+      <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-surface to-white/5 shadow-xl border border-[var(--overlay-2)] mb-6">
         <AudioLines className="h-10 w-10 text-accent animate-pulse" />
       </div>
-      
+
       <h2 className="relative text-2xl font-bold tracking-tight text-foreground">No transcripts yet</h2>
       <p className="relative mt-3 text-base text-muted/80 max-w-[280px]">
         Upload your first audio file or paste a YouTube URL to get started.
       </p>
-      
+
       <Link
         href="/new"
-        className="relative mt-8 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-accent to-indigo-500 px-6 py-3 text-sm font-bold text-white shadow-lg transition-all hover:scale-105 hover:shadow-xl hover:shadow-accent/30 active:scale-95"
+        className="relative mt-8 inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-accent to-[#00c97e] px-6 py-3 text-sm font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_10px_24px_-6px_rgba(0,226,142,0.5)] transition-all hover:scale-105 hover:shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_14px_32px_-8px_rgba(0,226,142,0.65)] active:scale-95"
       >
         <Plus className="h-5 w-5" />
         New transcription
@@ -161,3 +162,4 @@ function EmptyState() {
     </div>
   );
 }
+

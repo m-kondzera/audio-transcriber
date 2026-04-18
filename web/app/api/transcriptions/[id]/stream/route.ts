@@ -42,6 +42,23 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
   const t = await prisma.transcript.findFirst({ where: { id, userId: user.id } });
   if (!t) return new Response("not found", { status: 404 });
 
+  // Idempotent reopen: if the pipeline already produced a result, don't re-run.
+  // A prior client disconnect can have left status="failed" even though the
+  // transcript persisted successfully — recover it here.
+  const hasResult = !!t.text && !!t.segments;
+  if (t.status === "done" || hasResult) {
+    if (t.status !== "done") {
+      await prisma.transcript.update({
+        where: { id },
+        data: { status: "done", progress: 100, stage: "done", error: null },
+      });
+    }
+    return new Response(`data: ${JSON.stringify({ type: "done" })}\n\n`, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  }
+
   // Kick off processing. Reset asrModel to the user's original selection and
   // clear asrFallback so a retry after a prior fallback starts fresh (if it
   // falls back again the event handler below will set both again).
@@ -74,7 +91,7 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
         }
       : {
           transcript_id: t.id,
-          source_path: t.audioPath,
+          source_path: t.sourcePath ?? t.audioPath,
           language: t.language ?? "multi",
           translate: t.translate,
           diarize: t.diarize,
@@ -107,6 +124,11 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      // Once the client disconnects, enqueue throws. We still want to keep
+      // consuming upstream so persist() records the final state — just stop
+      // forwarding to the (gone) browser.
+      let clientGone = false;
+
       const flushEvent = async (raw: string) => {
         const line = raw.trim();
         if (!line.startsWith("data:")) return;
@@ -122,8 +144,12 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
 
         await persist(id, event);
 
-        // Forward exactly as-is so the browser sees the same events.
-        controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+        if (clientGone) return;
+        try {
+          controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+        } catch {
+          clientGone = true;
+        }
       };
 
       try {
@@ -138,15 +164,33 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
         if (buffer.trim()) await flushEvent(buffer);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "stream error";
-        controller.enqueue(
-          encoder.encode(`data: ${JSON.stringify({ type: "error", message: msg })}\n\n`),
-        );
-        await prisma.transcript.update({
+        if (!clientGone) {
+          try {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ type: "error", message: msg })}\n\n`),
+            );
+          } catch {
+            clientGone = true;
+          }
+        }
+        // Only mark failed if the pipeline didn't already persist a result.
+        // A client disconnect after `result`/`done` must not overwrite success.
+        const current = await prisma.transcript.findUnique({
           where: { id },
-          data: { status: "failed", error: msg.slice(0, 500) },
+          select: { status: true, text: true },
         });
+        if (current && current.status !== "done" && !current.text) {
+          await prisma.transcript.update({
+            where: { id },
+            data: { status: "failed", error: msg.slice(0, 500) },
+          });
+        }
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          // already closed
+        }
       }
     },
   });

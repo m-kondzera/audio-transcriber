@@ -1,4 +1,9 @@
 import { API_BASE_URL, STORAGE_DIR } from "@/lib/config";
+import { getCurrentUser } from "@/lib/auth";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+
+const IS_DEV = process.env.NODE_ENV === "development";
 
 type Backend = {
   ok: boolean;
@@ -25,7 +30,10 @@ async function fetchBackend(): Promise<Backend | null> {
 }
 
 export default async function SettingsPage() {
-  const backend = await fetchBackend();
+  const user = await getCurrentUser();
+  const backend = IS_DEV ? await fetchBackend() : null;
+  const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();
+
   return (
     <div className="flex flex-1 flex-col">
       <header className="flex h-16 items-center border-b border-border px-6">
@@ -33,86 +41,124 @@ export default async function SettingsPage() {
       </header>
       <div className="flex-1 px-6 py-10">
         <div className="mx-auto flex max-w-2xl flex-col gap-6">
-          <Section title="Backend">
-            <Row
-              label="API URL"
-              value={<code className="font-mono text-xs">{API_BASE_URL}</code>}
-            />
-            <Row
-              label="Status"
-              value={
-                backend ? (
-                  <span className="text-accent">Online</span>
+          <Section title="Profile">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-emerald-500 text-lg font-semibold text-white">
+                {user.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.image} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <span className="text-danger">Unreachable</span>
-                )
-              }
-            />
-            <Row
-              label="Storage"
-              value={
-                <code className="truncate font-mono text-xs">
-                  {backend?.storage ?? STORAGE_DIR}
-                </code>
-              }
-            />
-          </Section>
-
-          <Section title="Transcription">
-            <Row
-              label="NVIDIA Riva"
-              value={
-                backend?.riva_configured ? (
-                  <Badge kind="ok">configured</Badge>
-                ) : (
-                  <Badge kind="warn">missing NVIDIA_API_KEY</Badge>
-                )
-              }
-            />
-            <Row
-              label="Default model"
-              value={<code className="font-mono text-xs">{backend?.default_asr_model ?? "—"}</code>}
-            />
-            <Row
-              label="Registered backends"
-              value={
-                <span className="text-xs text-muted">
-                  {(backend?.asr_models ?? []).join(", ") || "—"}
-                </span>
-              }
-            />
-          </Section>
-
-          <Section title="Insights">
-            <Row
-              label="LLM endpoint"
-              value={
-                backend?.llm_reachable ? (
-                  <Badge kind="ok">online</Badge>
-                ) : (
-                  <Badge kind="warn">unreachable</Badge>
-                )
-              }
-            />
-            <Row
-              label="Model"
-              value={<code className="font-mono text-xs">{backend?.llm_model ?? "—"}</code>}
-            />
-            <Row
-              label="Auto-generate on completion"
-              value={
-                <Badge kind={backend?.insights_auto ? "ok" : "muted"}>
-                  {backend?.insights_auto ? "on" : "off"}
-                </Badge>
-              }
-            />
-            <div className="mt-2 rounded-lg border border-border bg-background p-4 text-xs leading-relaxed text-muted">
-              Change via <code className="font-mono text-[11px]">LLM_MODEL</code>,{" "}
-              <code className="font-mono text-[11px]">LLM_BASE_URL</code>, and{" "}
-              <code className="font-mono text-[11px]">INSIGHTS_AUTO</code> in{" "}
-              <code className="font-mono text-[11px]">api/.env</code>.
+                  initial
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-foreground">
+                  {user.name || "—"}
+                </div>
+                <div className="truncate text-xs text-muted">{user.email || "—"}</div>
+              </div>
+              <SignOutButton />
             </div>
           </Section>
+
+          <Section title="Appearance">
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-4 text-sm">
+                <div>
+                  <div className="text-foreground">Theme</div>
+                  <div className="text-xs text-muted">
+                    Follow your system preference, or pick one.
+                  </div>
+                </div>
+              </div>
+              <ThemeToggle size="md" showLabels />
+            </div>
+          </Section>
+
+          {IS_DEV ? (
+            <>
+              <Section title="Backend (dev)">
+                <Row
+                  label="API URL"
+                  value={<code className="font-mono text-xs">{API_BASE_URL}</code>}
+                />
+                <Row
+                  label="Status"
+                  value={
+                    backend ? (
+                      <span className="text-accent">Online</span>
+                    ) : (
+                      <span className="text-danger">Unreachable</span>
+                    )
+                  }
+                />
+                <Row
+                  label="Storage"
+                  value={
+                    <code className="truncate font-mono text-xs">
+                      {backend?.storage ?? STORAGE_DIR}
+                    </code>
+                  }
+                />
+              </Section>
+
+              <Section title="Transcription (dev)">
+                <Row
+                  label="NVIDIA Riva"
+                  value={
+                    backend?.riva_configured ? (
+                      <Badge kind="ok">configured</Badge>
+                    ) : (
+                      <Badge kind="warn">missing NVIDIA_API_KEY</Badge>
+                    )
+                  }
+                />
+                <Row
+                  label="Default model"
+                  value={<code className="font-mono text-xs">{backend?.default_asr_model ?? "—"}</code>}
+                />
+                <Row
+                  label="Registered backends"
+                  value={
+                    <span className="text-xs text-muted">
+                      {(backend?.asr_models ?? []).join(", ") || "—"}
+                    </span>
+                  }
+                />
+              </Section>
+
+              <Section title="Insights (dev)">
+                <Row
+                  label="LLM endpoint"
+                  value={
+                    backend?.llm_reachable ? (
+                      <Badge kind="ok">online</Badge>
+                    ) : (
+                      <Badge kind="warn">unreachable</Badge>
+                    )
+                  }
+                />
+                <Row
+                  label="Model"
+                  value={<code className="font-mono text-xs">{backend?.llm_model ?? "—"}</code>}
+                />
+                <Row
+                  label="Auto-generate on completion"
+                  value={
+                    <Badge kind={backend?.insights_auto ? "ok" : "muted"}>
+                      {backend?.insights_auto ? "on" : "off"}
+                    </Badge>
+                  }
+                />
+                <div className="mt-2 rounded-lg border border-border bg-background p-4 text-xs leading-relaxed text-muted">
+                  Change via <code className="font-mono text-[11px]">LLM_MODEL</code>,{" "}
+                  <code className="font-mono text-[11px]">LLM_BASE_URL</code>, and{" "}
+                  <code className="font-mono text-[11px]">INSIGHTS_AUTO</code> in{" "}
+                  <code className="font-mono text-[11px]">api/.env</code>.
+                </div>
+              </Section>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

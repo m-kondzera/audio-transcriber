@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { formatDuration } from "@/lib/format";
+
+export type SegmentListHandle = {
+  scrollToIndex: (index: number) => void;
+  scrollToTime: (sec: number) => void;
+};
 
 const SPEAKER_COLORS = [
   "bg-[#00e28e]/15 text-[#00e28e]",
@@ -20,29 +25,36 @@ function speakerColor(speaker: string | null | undefined): string {
   return SPEAKER_COLORS[Math.abs(hash) % SPEAKER_COLORS.length];
 }
 
-export function SegmentList({
-  segments,
-  chapters,
-  onSeek,
-  onEditSegment,
-  activeTime,
-  editable = false,
-}: {
+export const SegmentList = forwardRef<SegmentListHandle, {
   segments: Segment[];
   chapters?: { title: string; start: number }[];
   onSeek?: (sec: number) => void;
   onEditSegment?: (index: number, nextText: string) => void;
   activeTime?: number;
   editable?: boolean;
-}) {
+}>(function SegmentList({
+  segments,
+  chapters,
+  onSeek,
+  onEditSegment,
+  activeTime,
+  editable = false,
+}, ref) {
   const activeIdx = findActive(segments, activeTime);
   const listRef = useRef<HTMLOListElement>(null);
 
-  useEffect(() => {
-    if (activeIdx < 0 || !listRef.current) return;
-    const el = listRef.current.children[activeIdx] as HTMLElement | undefined;
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [activeIdx]);
+  useImperativeHandle(ref, () => ({
+    scrollToIndex(i: number) {
+      const el = listRef.current?.children[i] as HTMLElement | undefined;
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+    scrollToTime(sec: number) {
+      const i = findActive(segments, sec);
+      if (i < 0) return;
+      const el = listRef.current?.children[i] as HTMLElement | undefined;
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+  }), [segments]);
 
   const chapterStartBySegmentIndex = new Map<number, string>();
   if (chapters) {
@@ -84,7 +96,7 @@ export function SegmentList({
       ))}
     </ol>
   );
-}
+});
 
 function SegmentRow({
   index,

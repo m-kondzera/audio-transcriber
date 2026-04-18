@@ -44,7 +44,7 @@ export function InsightsPanel({
 
   if (collapsed) {
     return (
-      <aside className="w-10 shrink-0 border-l border-border bg-surface">
+      <aside className="sticky top-16 h-[calc(100vh-4rem)] w-10 shrink-0 border-l border-border bg-surface">
         <button
           onClick={toggle}
           className="h-full w-full text-xs text-muted hover:text-foreground"
@@ -57,7 +57,7 @@ export function InsightsPanel({
   }
 
   return (
-    <aside className="flex w-[360px] shrink-0 flex-col gap-4 border-l border-border bg-surface p-4">
+    <aside className="sticky top-16 flex h-[calc(100vh-4rem)] w-[360px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-surface p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-xs uppercase tracking-wide text-muted">Insights</h2>
         <button

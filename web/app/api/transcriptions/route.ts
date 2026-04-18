@@ -92,6 +92,7 @@ export async function POST(req: Request): Promise<Response> {
       sourceType: body.sourceType,
       sourceUrl: body.sourceUrl ?? null,
       sourceName: body.sourceName ?? null,
+      sourcePath: body.sourceType === "upload" ? body.sourcePath : null,
       audioPath: body.sourcePath ?? "",
       language: body.language ?? "multi",
       translate: !!body.translate,

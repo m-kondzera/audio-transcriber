@@ -26,10 +26,10 @@ export default async function TranscriptPage({ params }: Params) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-white/5 bg-background/60 px-6 backdrop-blur-xl shadow-sm">
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-[var(--overlay-1)] bg-background/60 px-6 backdrop-blur-xl shadow-sm">
         <Link
           href="/library"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-muted transition-all hover:bg-white/10 hover:text-foreground hover:shadow-sm"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] text-muted transition-all hover:bg-[var(--overlay-2)] hover:text-foreground hover:shadow-sm"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
@@ -40,17 +40,17 @@ export default async function TranscriptPage({ params }: Params) {
           <div className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-muted/80 uppercase mt-0.5">
             <span>{t.language ?? "…"}</span>
             <span>·</span>
-            <span className="font-mono bg-white/5 px-1.5 py-0.5 rounded-md">{formatDuration(t.durationSec)}</span>
+            <span className="font-mono bg-[var(--overlay-1)] px-1.5 py-0.5 rounded-md">{formatDuration(t.durationSec)}</span>
             {t.translate ? (
               <>
                 <span>·</span>
-                <span className="bg-white/5 px-1.5 py-0.5 rounded-md text-accent">Translated</span>
+                <span className="bg-[var(--overlay-1)] px-1.5 py-0.5 rounded-md text-accent">Translated</span>
               </>
             ) : null}
             {t.diarize ? (
               <>
                 <span>·</span>
-                <span className="bg-white/5 px-1.5 py-0.5 rounded-md text-indigo-400">Diarized</span>
+                <span className="bg-[var(--overlay-1)] px-1.5 py-0.5 rounded-md text-teal-400">Diarized</span>
               </>
             ) : null}
           </div>

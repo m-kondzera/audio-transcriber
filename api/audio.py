@@ -104,6 +104,10 @@ def normalize_to_wav(src: str | Path, dst: str | Path) -> Path:
     src = Path(src)
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.resolve() == dst.resolve():
+        raise ValueError(
+            f"normalize_to_wav: src and dst resolve to the same path: {src}"
+        )
     ffmpeg = resolve_ffmpeg()
     _run(
         [

@@ -55,6 +55,9 @@ export async function DELETE(_req: Request, ctx: Params): Promise<Response> {
   if (!t) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   await removeIfExists(t.audioPath);
+  if (t.sourcePath && t.sourcePath !== t.audioPath) {
+    await removeIfExists(t.sourcePath);
+  }
   await prisma.transcript.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

@@ -1,21 +1,23 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { prisma } from "./prisma";
-
-const LOCAL_USER_ID = "local-dev";
 
 export type CurrentUser = {
   id: string;
   email: string | null;
+  name: string | null;
+  image: string | null;
 };
 
-/**
- * Returns the current user. Today this is a single local dev user; when we
- * swap in Clerk (or similar), change only this function.
- */
 export async function getCurrentUser(): Promise<CurrentUser> {
-  const user = await prisma.user.upsert({
-    where: { id: LOCAL_USER_ID },
-    create: { id: LOCAL_USER_ID, email: null },
-    update: {},
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, email: true, name: true, image: true },
   });
-  return { id: user.id, email: user.email };
+  if (!user) redirect("/login");
+
+  return user;
 }

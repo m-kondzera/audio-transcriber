@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
 import { getModel } from "@/lib/asr-catalog";
-import { SegmentList } from "./segment-list";
+import { SegmentList, type SegmentListHandle } from "./segment-list";
 import { ExportMenu } from "./export-menu";
 import { InsightsPanel } from "./insights-panel";
 import { WaveformPlayer, type WaveformHandle } from "./waveform-player";
@@ -100,6 +100,7 @@ export function TranscriptRunner({
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
   const [streamNonce, setStreamNonce] = useState(0);
   const waveRef = useRef<WaveformHandle | null>(null);
+  const segmentListRef = useRef<SegmentListHandle | null>(null);
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -242,6 +243,7 @@ export function TranscriptRunner({
   const seekTo = useCallback((sec: number) => {
     waveRef.current?.seekTo(sec);
     waveRef.current?.play();
+    segmentListRef.current?.scrollToTime(sec);
   }, []);
 
   const saveSegment = useCallback(
@@ -372,6 +374,7 @@ export function TranscriptRunner({
 
         {isReady ? (
           <SegmentList
+            ref={segmentListRef}
             segments={segments}
             chapters={chapters}
             activeTime={currentTime}
