@@ -1,8 +1,8 @@
 """YouTube / generic URL audio extraction via yt-dlp.
 
-Downloads the best audio stream to ``storage/source/<uuid>.<ext>`` and returns
-the path + title + duration. The normalize step downstream converts whatever
-container yt-dlp picked into Riva-ready WAV.
+Downloads the best audio stream to a caller-supplied directory (typically a
+per-request temp dir) and returns the path + title + duration. The normalize
+step downstream converts whatever container yt-dlp picked into Riva-ready WAV.
 """
 from __future__ import annotations
 
@@ -11,21 +11,19 @@ from typing import Callable
 
 import yt_dlp
 
-from . import settings
-
 
 def download(
     url: str,
     source_id: str,
+    dest_dir: Path,
     on_progress: Callable[[float], None] | None = None,
 ) -> tuple[Path, str, float | None]:
-    """Download best audio for ``url`` into ``storage/source/``.
+    """Download best audio for ``url`` into ``dest_dir``.
 
-    Returns ``(path, title, duration_sec_or_None)``. ``on_progress`` is called
-    with a float percentage (0..100) during the download when yt-dlp reports
-    progress.
+    Returns ``(path, title, duration_sec_or_None)``.
     """
-    out_template = str(settings.SOURCE_DIR / f"{source_id}.%(ext)s")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    out_template = str(dest_dir / f"{source_id}.%(ext)s")
 
     def _hook(d: dict) -> None:
         if not on_progress:
@@ -45,17 +43,9 @@ def download(
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
-        # Windows + real-time antivirus can hold a lock on the .part file
-        # long enough that yt-dlp's rename-to-final fails. Download directly
-        # to the final filename instead.
         "nopart": True,
         "retries": 10,
         "fragment_retries": 10,
-        # YouTube's CDN sometimes returns HTTP 416 "Requested range not
-        # satisfiable" for the default single-shot GET (typically when the
-        # format's advertised filesize differs from what the CDN actually
-        # serves). Forcing yt-dlp to download in 10 MB ranged chunks uses a
-        # different request path that sidesteps the bug.
         "http_chunk_size": 10 * 1024 * 1024,
         "progress_hooks": [_hook] if on_progress else [],
     }

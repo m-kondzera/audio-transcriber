@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -18,11 +19,12 @@ def _bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-STORAGE_DIR = Path(os.getenv("STORAGE_DIR", str(ROOT / "storage"))).resolve()
-SOURCE_DIR = STORAGE_DIR / "source"
-AUDIO_DIR = STORAGE_DIR / "audio"
-for d in (STORAGE_DIR, SOURCE_DIR, AUDIO_DIR):
-    d.mkdir(parents=True, exist_ok=True)
+# STORAGE_DIR is now an ephemeral scratch directory for per-request tmp files.
+# Canonical audio storage lives in R2; see api/storage.py.
+STORAGE_DIR = Path(
+    os.getenv("STORAGE_DIR", str(Path(tempfile.gettempdir()) / "audiotx"))
+).resolve()
+STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
 RIVA_SERVER = os.getenv("RIVA_SERVER", "grpc.nvcf.nvidia.com:443").strip()

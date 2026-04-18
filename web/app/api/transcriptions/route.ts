@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { audioKey } from "@/lib/r2";
 
 export const runtime = "nodejs";
 
@@ -51,7 +52,7 @@ export async function GET(req: Request): Promise<Response> {
 type CreateBody = {
   title?: string;
   sourceType: "upload" | "youtube";
-  sourcePath?: string;
+  sourceKey?: string;
   sourceUrl?: string;
   sourceName?: string;
   language?: string;
@@ -65,9 +66,9 @@ export async function POST(req: Request): Promise<Response> {
   const user = await getCurrentUser();
   const body = (await req.json()) as CreateBody;
 
-  if (body.sourceType === "upload" && !body.sourcePath) {
+  if (body.sourceType === "upload" && !body.sourceKey) {
     return NextResponse.json(
-      { error: "sourcePath required for upload" },
+      { error: "sourceKey required for upload" },
       { status: 400 },
     );
   }
@@ -92,8 +93,11 @@ export async function POST(req: Request): Promise<Response> {
       sourceType: body.sourceType,
       sourceUrl: body.sourceUrl ?? null,
       sourceName: body.sourceName ?? null,
-      sourcePath: body.sourceType === "upload" ? body.sourcePath : null,
-      audioPath: body.sourcePath ?? "",
+      sourcePath: body.sourceType === "upload" ? body.sourceKey : null,
+      // audioPath is assigned lazily once the pipeline produces the normalized
+      // WAV. Pre-compute the canonical key so downstream playback can presign
+      // it without extra round-trips.
+      audioPath: "",
       language: body.language ?? "multi",
       translate: !!body.translate,
       diarize: !!body.diarize,
@@ -101,6 +105,12 @@ export async function POST(req: Request): Promise<Response> {
       requestedAsrModel: asrModel,
       status: "pending",
     },
+  });
+
+  // Now that we have the transcript id, stamp the canonical audio key.
+  await prisma.transcript.update({
+    where: { id: t.id },
+    data: { audioPath: audioKey(t.id) },
   });
 
   return NextResponse.json({ id: t.id });

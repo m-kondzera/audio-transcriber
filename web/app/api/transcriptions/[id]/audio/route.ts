@@ -1,8 +1,7 @@
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
-import { Readable } from "node:stream";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { presignGet } from "@/lib/r2";
 
 export const runtime = "nodejs";
 
@@ -15,16 +14,8 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
   if (!t || !t.audioPath) return new Response("not found", { status: 404 });
 
   try {
-    const s = await stat(t.audioPath);
-    const stream = Readable.toWeb(createReadStream(t.audioPath)) as unknown as ReadableStream;
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "audio/wav",
-        "Content-Length": String(s.size),
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "private, max-age=60",
-      },
-    });
+    const url = await presignGet(t.audioPath);
+    return NextResponse.redirect(url, 302);
   } catch {
     return new Response("audio unavailable", { status: 404 });
   }

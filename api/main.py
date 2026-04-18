@@ -14,24 +14,24 @@ Event shapes (JSON in the SSE data field):
 from __future__ import annotations
 
 import json
+import tempfile
 import traceback
-import uuid
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import FastAPI, Form, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import audio, asr, settings, youtube
+from . import audio, asr, settings, storage, youtube
 from . import insights as insights_mod
 from .asr import Segment, TranscriptionResult, Word, segments_from_words
 from .asr.parakeet import UnsupportedLanguageError
 from .llm import health_check as _llm_health
 
 
-app = FastAPI(title="audio-transcriber api", version="0.2.0")
+app = FastAPI(title="audio-transcriber api", version="0.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -62,7 +62,7 @@ def health() -> dict:
 
 class YoutubeBody(BaseModel):
     url: str
-    transcript_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    transcript_id: str
     language: str = "multi"
     translate: bool = False
     diarize: bool = False
@@ -71,7 +71,7 @@ class YoutubeBody(BaseModel):
 
 class RunBody(BaseModel):
     transcript_id: str
-    source_path: str
+    source_key: str
     language: str = "multi"
     translate: bool = False
     diarize: bool = False
@@ -96,13 +96,6 @@ def _run_transcribe(
     real time. On UnsupportedLanguageError or gRPC error from Parakeet, retry
     once with Whisper and yield fallback metadata at the moment the decision
     is made.
-
-    Yields:
-      {"type": "progress", "stage": "transcribe", "pct": ..., "chunk": ..., "chunks": ...}
-      {"type": "asr_fallback", "from": ..., "to": ..., "reason": ..., "detail": ...}
-      Final sentinel (not serialized to SSE):
-        {"__result__": True, "segments": [...], "words": [...], "detected": ...,
-         "used_backend": <backend>, "fallback": {...} or None}
     """
     def _execute(bk):
         segs: list[Segment] = []
@@ -110,7 +103,6 @@ def _run_transcribe(
         detected: str | None = None
 
         if bk.supports_word_timestamps and not audio.should_chunk(duration):
-            # Short file, word-timestamp backend: single call.
             yield {"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1}
             part = bk.transcribe_path(
                 wav_path, language=language, translate=translate,
@@ -123,7 +115,6 @@ def _run_transcribe(
             return segs, wds, detected
 
         if bk.supports_word_timestamps and audio.should_chunk(duration):
-            # Long file, word-timestamp backend: chunk to stream progress.
             total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
             for i, (chunk_bytes, offset_sec) in enumerate(audio.chunk_wav_to_bytes(wav_path)):
                 pct = int(10 + min(i, total - 1) / total * 80)
@@ -139,13 +130,10 @@ def _run_transcribe(
                     detected = part.language
                 for s in part.segments:
                     wds.extend(s.words)
-            # Rebuild sentence segments across the full concatenated word list
-            # so boundaries are not clipped at chunk edges.
             segs = segments_from_words(wds)
             return segs, wds, detected
 
         if audio.should_chunk(duration):
-            # Long file, no word-timestamp backend (Whisper): one chunk = one segment.
             total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
             for i, (chunk_bytes, offset_sec) in enumerate(audio.chunk_wav_to_bytes(wav_path)):
                 pct = int(10 + min(i, total - 1) / total * 80)
@@ -163,7 +151,6 @@ def _run_transcribe(
                     wds.extend(s.words)
             return segs, wds, detected
 
-        # Short file, no word-timestamp backend: single call, no word-level segments.
         yield {"type": "progress", "stage": "transcribe", "pct": 20, "chunks": 1}
         part = bk.transcribe_path(
             wav_path, language=language, translate=translate,
@@ -190,7 +177,6 @@ def _run_transcribe(
         msg = str(err.details() if hasattr(err, "details") else err)
         fb_info = {"reason": reason, "detail": msg}
     except Exception as err:  # noqa: BLE001
-        # Only fall back from Parakeet. For whisper we let the outer handler mark failure.
         if backend.model_id == "whisper-large-v3":
             raise
         reason = "transcribe_error"
@@ -252,29 +238,58 @@ def _emit_insights(result: "TranscriptionResult"):
 
 
 def _pipeline_stream(
-    source_path: Path,
     transcript_id: str,
     language: str,
     translate: bool,
     do_diarize: bool,
     asr_model: str,
+    *,
+    source_key: str | None = None,
+    youtube_url: str | None = None,
     start_stage: str = "normalize",
 ) -> AsyncIterator[bytes]:
+    """Download source (R2 or YouTube) → normalize → transcribe → upload WAV to R2.
+
+    Exactly one of ``source_key`` or ``youtube_url`` must be provided.
+    """
     def gen():
+        tmp = tempfile.TemporaryDirectory(prefix=f"audiotx_{transcript_id}_")
         try:
             backend = asr.get(asr_model)
-            yield _sse({"type": "progress", "stage": start_stage, "pct": 0})
+            tmp_dir = Path(tmp.name)
 
-            # 1) Normalize.
-            wav_path = settings.AUDIO_DIR / f"{transcript_id}.wav"
+            # 1) Acquire source to a local tmp file.
+            if youtube_url:
+                yield _sse({"type": "progress", "stage": "download", "pct": 0})
+                last_pct = {"v": 0.0}
+
+                def on_progress(pct: float) -> None:
+                    last_pct["v"] = pct
+
+                source_path, title, duration_hint = youtube.download(
+                    youtube_url, transcript_id, tmp_dir, on_progress=on_progress
+                )
+                yield _sse({
+                    "type": "progress", "stage": "download",
+                    "pct": int(last_pct["v"]) or 100, "title": title,
+                    "duration_hint": duration_hint,
+                })
+            else:
+                assert source_key is not None
+                yield _sse({"type": "progress", "stage": start_stage, "pct": 0})
+                ext = storage.source_ext_from_key(source_key)
+                source_path = tmp_dir / f"source{ext}"
+                storage.download_to(source_key, source_path)
+
+            # 2) Normalize to WAV on local disk.
+            wav_path = tmp_dir / f"{transcript_id}.wav"
             audio.normalize_to_wav(source_path, wav_path)
             yield _sse({"type": "progress", "stage": "normalize", "pct": 100})
 
             duration = audio.probe_duration(wav_path)
-
             effective_diarize = do_diarize and backend.supports_diarization
 
-            # 2) Transcribe with automatic Parakeet→Whisper fallback.
+            # 3) Transcribe with automatic Parakeet→Whisper fallback.
             last_transcribe_result = None
             for ev in _run_transcribe(
                 backend, wav_path, duration, language, translate, effective_diarize,
@@ -295,10 +310,7 @@ def _pipeline_stream(
             all_segments = list(segments_out)
             all_words = list(words_out)
 
-            # 3) Diarization: Riva-native for word-timestamp backends; only
-            #    regroup if we have speaker tags on words. Long-file Parakeet
-            #    passes diarize=False per chunk (line 136) because per-chunk
-            #    speaker tags are not comparable across chunks.
+            # 4) Diarization post-processing if speaker tags are present.
             segments = all_segments
             diarize_applied = bool(
                 effective_diarize and all_words and any(w.speaker for w in all_words)
@@ -308,10 +320,18 @@ def _pipeline_stream(
                 segments = asr.regroup_by_speaker(all_words)
                 yield _sse({"type": "progress", "stage": "diarize", "pct": 100})
 
-            # 4) Emit result. `diarization_available` reflects whether the output
-            # actually contains speaker tags, not merely whether the backend
-            # *could* produce them — so chunked-Parakeet runs don't falsely
-            # advertise diarization that was skipped per-chunk.
+            # 5) Upload normalized WAV to R2 so the web app can stream it
+            #    back for playback.
+            try:
+                storage.upload_file(
+                    wav_path, storage.audio_key(transcript_id), content_type="audio/wav"
+                )
+            except Exception as exc:  # noqa: BLE001
+                # Non-fatal: transcript already produced, user just loses playback.
+                traceback.print_exc()
+                print(f"[pipeline] WAV upload failed for {transcript_id}: {exc}")
+
+            # 6) Emit result + insights.
             text = " ".join(s.text for s in segments if s.text).strip()
             result = TranscriptionResult(
                 language=detected_lang,
@@ -333,43 +353,20 @@ def _pipeline_stream(
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             yield _sse({"type": "error", "message": str(exc)})
+        finally:
+            tmp.cleanup()
 
     return gen()
 
 
 @app.post("/transcribe/run")
 def transcribe_run(body: RunBody) -> StreamingResponse:
-    source_path = Path(body.source_path)
-    if not source_path.exists():
-        raise HTTPException(status_code=404, detail=f"source not found: {source_path}")
+    if not body.source_key:
+        raise HTTPException(status_code=400, detail="source_key is required")
     return StreamingResponse(
         _pipeline_stream(
-            source_path, body.transcript_id, body.language, body.translate,
-            body.diarize, body.asr_model,
-        ),
-        media_type="text/event-stream",
-    )
-
-
-@app.post("/transcribe")
-async def transcribe_upload(
-    file: UploadFile = File(...),
-    transcript_id: str = Form(...),
-    language: str = Form("multi"),
-    translate: bool = Form(False),
-    do_diarize: bool = Form(False, alias="diarize"),
-    asr_model: str = Form(settings.DEFAULT_ASR_MODEL),
-) -> StreamingResponse:
-    if not transcript_id:
-        raise HTTPException(status_code=400, detail="transcript_id is required")
-    suffix = Path(file.filename or "").suffix or ".bin"
-    source_path = settings.SOURCE_DIR / f"{transcript_id}{suffix}"
-    with open(source_path, "wb") as out:
-        while chunk := await file.read(1 << 20):
-            out.write(chunk)
-    return StreamingResponse(
-        _pipeline_stream(
-            source_path, transcript_id, language, translate, do_diarize, asr_model,
+            body.transcript_id, body.language, body.translate,
+            body.diarize, body.asr_model, source_key=body.source_key,
         ),
         media_type="text/event-stream",
     )
@@ -377,33 +374,13 @@ async def transcribe_upload(
 
 @app.post("/transcribe/youtube")
 def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
-    def gen():
-        try:
-            yield _sse({"type": "progress", "stage": "download", "pct": 0})
-            last_pct = {"v": 0.0}
-
-            def on_progress(pct: float) -> None:
-                last_pct["v"] = pct
-
-            source_path, title, duration = youtube.download(
-                body.url, body.transcript_id, on_progress=on_progress
-            )
-            yield _sse(
-                {
-                    "type": "progress", "stage": "download",
-                    "pct": int(last_pct["v"]) or 100, "title": title,
-                    "duration_hint": duration,
-                }
-            )
-            yield from _pipeline_stream(
-                source_path, body.transcript_id, body.language, body.translate,
-                body.diarize, body.asr_model, start_stage="normalize",
-            )
-        except Exception as exc:  # noqa: BLE001
-            traceback.print_exc()
-            yield _sse({"type": "error", "message": str(exc)})
-
-    return StreamingResponse(gen(), media_type="text/event-stream")
+    return StreamingResponse(
+        _pipeline_stream(
+            body.transcript_id, body.language, body.translate,
+            body.diarize, body.asr_model, youtube_url=body.url,
+        ),
+        media_type="text/event-stream",
+    )
 
 
 @app.post("/insights/{kind}")

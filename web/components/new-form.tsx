@@ -92,17 +92,34 @@ export function NewTranscriptionForm() {
 
     setBusy(true);
     try {
-      let sourcePath: string | undefined;
+      let sourceKey: string | undefined;
       let sourceName: string | undefined;
 
       if (mode === "upload" && file) {
-        const form = new FormData();
-        form.append("file", file);
-        const up = await fetch("/api/upload", { method: "POST", body: form });
-        if (!up.ok) throw new Error((await up.text()) || "Upload failed");
-        const uploaded = (await up.json()) as { sourcePath: string; sourceName: string };
-        sourcePath = uploaded.sourcePath;
-        sourceName = uploaded.sourceName;
+        const presign = await fetch("/api/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: file.name,
+            contentType: file.type || "application/octet-stream",
+            size: file.size,
+          }),
+        });
+        if (!presign.ok) throw new Error((await presign.text()) || "Upload failed");
+        const { uploadUrl, sourceKey: key, sourceName: name, contentType } = (await presign.json()) as {
+          uploadUrl: string;
+          sourceKey: string;
+          sourceName: string;
+          contentType: string;
+        };
+        const put = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: file,
+        });
+        if (!put.ok) throw new Error(`Upload to storage failed (${put.status})`);
+        sourceKey = key;
+        sourceName = name;
       }
 
       const create = await fetch("/api/transcriptions", {
@@ -110,7 +127,7 @@ export function NewTranscriptionForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sourceType: mode,
-          sourcePath,
+          sourceKey,
           sourceUrl: mode === "youtube" ? url.trim() : undefined,
           sourceName,
           title: sourceName?.replace(/\.[^.]+$/, "") || undefined,

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { API_BASE_URL, AUDIO_DIR } from "@/lib/config";
-import { join } from "node:path";
+import { API_BASE_URL } from "@/lib/config";
+import { audioKey } from "@/lib/r2";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,7 +91,7 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
         }
       : {
           transcript_id: t.id,
-          source_path: t.sourcePath ?? t.audioPath,
+          source_key: t.sourcePath ?? "",
           language: t.language ?? "multi",
           translate: t.translate,
           diarize: t.diarize,
@@ -224,8 +224,6 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
     return;
   }
   if (event.type === "result") {
-    // When YouTube, backend may have downloaded to a new path; keep audio path as-is.
-    const audioPath = join(AUDIO_DIR, `${id}.wav`);
     await prisma.transcript.update({
       where: { id },
       data: {
@@ -233,7 +231,7 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
         durationSec: event.duration_sec ?? undefined,
         segments: JSON.stringify(event.segments ?? []),
         text: event.text ?? "",
-        audioPath,
+        audioPath: audioKey(id),
         asrModel: event.asr_model,
       },
     });

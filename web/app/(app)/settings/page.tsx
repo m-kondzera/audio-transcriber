@@ -1,4 +1,4 @@
-import { API_BASE_URL, STORAGE_DIR } from "@/lib/config";
+import { API_BASE_URL } from "@/lib/config";
 import { getCurrentUser } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -96,7 +96,7 @@ export default async function SettingsPage() {
                   label="Storage"
                   value={
                     <code className="truncate font-mono text-xs">
-                      {backend?.storage ?? STORAGE_DIR}
+                      {backend?.storage ?? "—"}
                     </code>
                   }
                 />

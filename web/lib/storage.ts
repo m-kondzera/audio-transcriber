@@ -1,32 +1,22 @@
-import { mkdir, stat, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { extname, join } from "node:path";
-import { SOURCE_DIR, AUDIO_DIR } from "./config";
+import { extname } from "node:path";
+import { audioKey, deleteObject, sourceKey } from "./r2";
 
-export async function ensureStorage(): Promise<void> {
-  await mkdir(SOURCE_DIR, { recursive: true });
-  await mkdir(AUDIO_DIR, { recursive: true });
-}
-
-export function newSourcePath(filename: string): { id: string; path: string; ext: string } {
+export function newSourceKey(filename: string): { id: string; key: string; ext: string } {
   const id = randomUUID();
   const ext = extname(filename) || ".bin";
-  return { id, path: join(SOURCE_DIR, `${id}${ext}`), ext };
+  return { id, key: sourceKey(id, ext), ext };
 }
 
-export async function fileSize(path: string): Promise<number> {
-  try {
-    return (await stat(path)).size;
-  } catch {
-    return 0;
-  }
+export async function deleteTranscriptObjects(opts: {
+  sourcePath?: string | null;
+  audioPath?: string | null;
+}): Promise<void> {
+  const keys = new Set<string>();
+  if (opts.sourcePath) keys.add(opts.sourcePath);
+  if (opts.audioPath) keys.add(opts.audioPath);
+  // Also best-effort delete the canonical audio key in case audioPath wasn't set yet.
+  await Promise.all([...keys].map(deleteObject));
 }
 
-export async function removeIfExists(path: string | null | undefined): Promise<void> {
-  if (!path) return;
-  try {
-    await unlink(path);
-  } catch {
-    // ignore
-  }
-}
+export { audioKey, sourceKey };

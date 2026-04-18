@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { removeIfExists } from "@/lib/storage";
+import { deleteTranscriptObjects } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -54,10 +54,7 @@ export async function DELETE(_req: Request, ctx: Params): Promise<Response> {
   });
   if (!t) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  await removeIfExists(t.audioPath);
-  if (t.sourcePath && t.sourcePath !== t.audioPath) {
-    await removeIfExists(t.sourcePath);
-  }
+  await deleteTranscriptObjects({ sourcePath: t.sourcePath, audioPath: t.audioPath });
   await prisma.transcript.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }
