@@ -89,7 +89,7 @@ export function DetailShell({
             currentTime={state.currentTime}
             playing={state.playing}
             speed={speed}
-            onSeek={state.seekAndPlay}
+            onTimeUpdate={state.setCurrentTime}
             onSkip={(delta) => state.seekAndPlay(Math.max(0, state.currentTime + delta))}
             onTogglePlay={() => {
               const ref = state.waveRef.current;
