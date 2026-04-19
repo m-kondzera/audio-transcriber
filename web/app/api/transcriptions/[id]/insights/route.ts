@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-type Body = { kind: "summary" | "chapters" | "highlights" };
+type Body = { kind: "big_summary" | "chapters" | "highlights" };
 
 export async function POST(req: NextRequest, ctx: Params): Promise<Response> {
   const { id } = await ctx.params;
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest, ctx: Params): Promise<Response> {
   if (!t) return new Response("not found", { status: 404 });
 
   const body = (await req.json()) as Body;
-  if (!body?.kind || !["summary", "chapters", "highlights"].includes(body.kind)) {
+  if (!body?.kind || !["big_summary", "chapters", "highlights"].includes(body.kind)) {
     return new Response("bad kind", { status: 400 });
   }
 
@@ -58,15 +59,21 @@ export async function POST(req: NextRequest, ctx: Params): Promise<Response> {
                 | { type: "insight"; kind: Body["kind"]; status: "done"; data: unknown }
                 | { type: "insight"; kind: Body["kind"]; status: "start" | "error"; message?: string };
               if (ev.type === "insight" && ev.status === "done") {
-                if (body.kind === "summary") {
-                  const s = typeof ev.data === "object" && ev.data && "summary" in (ev.data as Record<string, unknown>)
-                    ? String((ev.data as Record<string, unknown>).summary ?? "")
-                    : null;
-                  await prisma.transcript.update({ where: { id }, data: { summary: s } });
+                if (body.kind === "big_summary") {
+                  await prisma.transcript.update({
+                    where: { id },
+                    data: { summaryJson: ev.data == null ? Prisma.JsonNull : (ev.data as Prisma.InputJsonValue) },
+                  });
                 } else if (body.kind === "chapters") {
-                  await prisma.transcript.update({ where: { id }, data: { chapters: ev.data ? JSON.stringify(ev.data) : null } });
+                  await prisma.transcript.update({
+                    where: { id },
+                    data: { chapters: ev.data ? JSON.stringify(ev.data) : null },
+                  });
                 } else {
-                  await prisma.transcript.update({ where: { id }, data: { highlights: ev.data ? JSON.stringify(ev.data) : null } });
+                  await prisma.transcript.update({
+                    where: { id },
+                    data: { highlights: ev.data ? JSON.stringify(ev.data) : null },
+                  });
                 }
               }
             } catch {}

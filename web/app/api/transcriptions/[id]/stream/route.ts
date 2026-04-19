@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { audioKey } from "@/lib/r2";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-type InsightKind = "summary" | "chapters" | "highlights";
+type InsightKind = "big_summary" | "chapters" | "highlights";
 type InsightEvent =
   | { type: "insight"; kind: InsightKind; status: "start" }
   | { type: "insight"; kind: InsightKind; status: "done"; data: unknown }
@@ -238,12 +239,11 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
     return;
   }
   if (event.type === "insight" && event.status === "done") {
-    if (event.kind === "summary") {
-      const value =
-        typeof event.data === "object" && event.data && "summary" in (event.data as Record<string, unknown>)
-          ? String((event.data as Record<string, unknown>).summary ?? "")
-          : null;
-      await prisma.transcript.update({ where: { id }, data: { summary: value } });
+    if (event.kind === "big_summary") {
+      await prisma.transcript.update({
+        where: { id },
+        data: { summaryJson: event.data == null ? Prisma.JsonNull : (event.data as Prisma.InputJsonValue) },
+      });
     } else if (event.kind === "chapters") {
       const payload = event.data == null ? null : JSON.stringify(event.data);
       await prisma.transcript.update({ where: { id }, data: { chapters: payload } });

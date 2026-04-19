@@ -207,14 +207,27 @@ def _run_transcribe(
 
 def _emit_insights(result: "TranscriptionResult"):
     try:
-        yield _sse({"type": "insight", "kind": "summary", "status": "start"})
-        s = insights_mod.summarize(result.text)
-        yield _sse({
-            "type": "insight", "kind": "summary", "status": "done",
-            "data": s.model_dump() if s else None,
-        })
+        yield _sse({"type": "insight", "kind": "big_summary", "status": "start"})
+        bs = insights_mod.big_summary(result.segments)
+        if bs is None:
+            # Fallback: tldr-only from the older summarize().
+            fb = insights_mod.summarize(result.text)
+            data = None
+            if fb is not None:
+                data = {
+                    "tldr": fb.summary,
+                    "key_points": [],
+                    "actions": [],
+                    "questions": [],
+                }
+            yield _sse({"type": "insight", "kind": "big_summary",
+                        "status": "done", "data": data})
+        else:
+            yield _sse({"type": "insight", "kind": "big_summary",
+                        "status": "done", "data": bs.model_dump()})
     except Exception as exc:  # noqa: BLE001
-        yield _sse({"type": "insight", "kind": "summary", "status": "error", "message": str(exc)})
+        yield _sse({"type": "insight", "kind": "big_summary",
+                    "status": "error", "message": str(exc)})
 
     try:
         yield _sse({"type": "insight", "kind": "chapters", "status": "start"})
@@ -385,35 +398,27 @@ def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
 
 @app.post("/insights/{kind}")
 def regenerate_insight(kind: str, body: InsightBody) -> StreamingResponse:
-    if kind not in {"summary", "chapters", "highlights"}:
+    if kind not in {"big_summary", "chapters", "highlights"}:
         raise HTTPException(status_code=400, detail="unknown insight kind")
 
     def gen():
         try:
             yield _sse({"type": "insight", "kind": kind, "status": "start"})
-            if kind == "summary":
-                s = insights_mod.summarize(body.text)
-                data = s.model_dump() if s else None
+            segs = [
+                Segment(
+                    start=float(s["start"]),
+                    end=float(s["end"]),
+                    text=s["text"],
+                )
+                for s in body.segments
+            ]
+            if kind == "big_summary":
+                bs = insights_mod.big_summary(segs)
+                data = bs.model_dump() if bs else None
             elif kind == "chapters":
-                segs = [
-                    Segment(
-                        start=float(s["start"]),
-                        end=float(s["end"]),
-                        text=s["text"],
-                    )
-                    for s in body.segments
-                ]
                 c = insights_mod.chapters(segs)
                 data = [ch.model_dump() for ch in c.chapters] if c else None
             else:
-                segs = [
-                    Segment(
-                        start=float(s["start"]),
-                        end=float(s["end"]),
-                        text=s["text"],
-                    )
-                    for s in body.segments
-                ]
                 h = insights_mod.highlights(segs)
                 data = [x.model_dump() for x in h.highlights] if h else None
             yield _sse({"type": "insight", "kind": kind, "status": "done", "data": data})

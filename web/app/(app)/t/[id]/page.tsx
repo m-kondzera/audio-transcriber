@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseSegments } from "@/lib/segments";
 import { parseChapters, parseHighlights } from "@/lib/insights";
+import { parseBigSummary, parseActionsState } from "@/lib/big-summary";
 import { DetailShell } from "@/components/detail/detail-shell";
 
 type Params = { params: Promise<{ id: string }> };
@@ -21,10 +22,11 @@ export default async function TranscriptPage({ params }: Params) {
     stage: t.stage,
     error: t.error,
     segments: parseSegments(t.segments),
-    summary: t.summary,
+    bigSummary: parseBigSummary(t.summaryJson),
+    actionsState: parseActionsState(t.actionsState),
     chapters: parseChapters(t.chapters),
     highlights: parseHighlights(t.highlights),
-    summaryState: "idle" as const,
+    bigSummaryState: "idle" as const,
     chaptersState: "idle" as const,
     highlightsState: "idle" as const,
     asrModel: t.asrModel,

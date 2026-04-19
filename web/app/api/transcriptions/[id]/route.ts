@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { deleteTranscriptObjects } from "@/lib/storage";
+import { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,7 @@ type PatchBody = {
   segments?: unknown;
   text?: string;
   status?: string;
+  actionsState?: Record<string, boolean>;
 };
 
 export async function PATCH(req: Request, ctx: Params): Promise<Response> {
@@ -41,6 +43,12 @@ export async function PATCH(req: Request, ctx: Params): Promise<Response> {
   if (body.segments !== undefined) data.segments = JSON.stringify(body.segments);
   if (typeof body.text === "string") data.text = body.text;
   if (typeof body.status === "string") data.status = body.status;
+  if (body.actionsState !== undefined) {
+    if (!isValidActionsState(body.actionsState)) {
+      return NextResponse.json({ error: "invalid actionsState" }, { status: 400 });
+    }
+    data.actionsState = body.actionsState as Prisma.InputJsonValue;
+  }
 
   const updated = await prisma.transcript.update({ where: { id }, data });
   return NextResponse.json({ transcript: updated });
@@ -57,4 +65,13 @@ export async function DELETE(_req: Request, ctx: Params): Promise<Response> {
   await deleteTranscriptObjects({ sourcePath: t.sourcePath, audioPath: t.audioPath });
   await prisma.transcript.delete({ where: { id } });
   return NextResponse.json({ ok: true });
+}
+
+function isValidActionsState(v: unknown): v is Record<string, boolean> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+    if (!/^\d+$/.test(k)) return false;
+    if (typeof val !== "boolean") return false;
+  }
+  return true;
 }
