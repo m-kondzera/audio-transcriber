@@ -9,16 +9,20 @@ export type WaveformHandle = {
   seekTo(sec: number): void;
   play(): void;
   pause(): void;
+  skip(deltaSec: number): void;
+  setSpeed(rate: number): void;
 };
 
 export function WaveformPlayer({
   src,
   handleRef,
   onTimeUpdate,
+  hideDefaultControls,
 }: {
   src: string;
   handleRef?: React.Ref<WaveformHandle>;
   onTimeUpdate?: (sec: number) => void;
+  hideDefaultControls?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WaveSurferType | null>(null);
@@ -89,6 +93,16 @@ export function WaveformPlayer({
       pause() {
         wsRef.current?.pause();
       },
+      skip(deltaSec: number) {
+        const ws = wsRef.current;
+        if (!ws) return;
+        const d = ws.getDuration() || 1;
+        const next = Math.max(0, Math.min(d, ws.getCurrentTime() + deltaSec));
+        ws.seekTo(next / d);
+      },
+      setSpeed(rate: number) {
+        wsRef.current?.setPlaybackRate(rate);
+      },
     }),
     [],
   );
@@ -102,20 +116,24 @@ export function WaveformPlayer({
 
   return (
     <div className="flex w-full items-center gap-4">
-      <button
-        onClick={toggle}
-        disabled={!ready}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
-        aria-label={playing ? "Pause" : "Play"}
-      >
-        {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-      </button>
+      {!hideDefaultControls && (
+        <button
+          onClick={toggle}
+          disabled={!ready}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground transition hover:opacity-90 disabled:opacity-40"
+          aria-label={playing ? "Pause" : "Play"}
+        >
+          {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div ref={containerRef} className="min-h-[56px] w-full" />
-        <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted">
-          <span>{formatDuration(current)}</span>
-          <span>{formatDuration(total)}</span>
-        </div>
+        {!hideDefaultControls && (
+          <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted">
+            <span>{formatDuration(current)}</span>
+            <span>{formatDuration(total)}</span>
+          </div>
+        )}
       </div>
     </div>
   );

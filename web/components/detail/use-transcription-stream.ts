@@ -4,19 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
-import { getModel } from "@/lib/asr-catalog";
-import { SegmentList, type SegmentListHandle } from "./segment-list";
-import { ExportMenu } from "./export-menu";
-import { InsightsPanel } from "./insights-panel";
-import { WaveformPlayer, type WaveformHandle } from "./waveform-player";
 
-// Tag our own AbortErrors so a module-scoped `unhandledrejection` handler can
-// suppress them without affecting any other aborts in the app. Calling
-// `controller.abort(reason)` on a pending fetch produces multiple rejections
-// with the same `reason` object — one on the fetch's returned promise (which
-// we handle via try/catch) and one or more on promises inside the fetch
+// AbortController + marker required for React 19 Strict Mode dev double-mount.
+// Calling controller.abort(reason) on a pending fetch produces multiple
+// rejections with the same reason object — one on the fetch's returned promise
+// (which we handle via try/catch) and one or more on promises inside the fetch
 // implementation that we can't attach handlers to. All of them carry the same
 // marked object, so we preventDefault on exactly those.
+//
+// Slice 3 extends the `InsightKind` union to include "big_summary".
 const TR_ABORT_MARKER = "__transcript_runner_abort__";
 
 if (typeof window !== "undefined") {
@@ -36,18 +32,19 @@ if (typeof window !== "undefined") {
   }
 }
 
-type InsightKind = "summary" | "chapters" | "highlights";
-type PipelineEvent =
+export type InsightKind = "summary" | "chapters" | "highlights";
+
+export type PipelineEvent =
   | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
   | {
-    type: "result";
-    language: string | null;
-    duration_sec: number;
-    segments: Segment[];
-    text: string;
-    diarization_available: boolean | null;
-    asr_model: string;
-  }
+      type: "result";
+      language: string | null;
+      duration_sec: number;
+      segments: Segment[];
+      text: string;
+      diarization_available: boolean | null;
+      asr_model: string;
+    }
   | { type: "asr_fallback"; from: string; to: string; reason: string; detail?: string }
   | { type: "insight"; kind: InsightKind; status: "start" }
   | { type: "insight"; kind: InsightKind; status: "done"; data: unknown }
@@ -55,52 +52,66 @@ type PipelineEvent =
   | { type: "done" }
   | { type: "error"; message: string };
 
-export function TranscriptRunner({
+export type StreamState = {
+  status: string;
+  progress: number;
+  stage: string | null;
+  error: string | null;
+  segments: Segment[];
+  summary: string | null;
+  chapters: Chapter[];
+  highlights: Highlight[];
+  summaryState: "idle" | "loading" | "error";
+  chaptersState: "idle" | "loading" | "error";
+  highlightsState: "idle" | "loading" | "error";
+  asrModel: string;
+  asrFallback: boolean;
+  fallbackReason: string | null;
+};
+
+export function useTranscriptionStream({
   id,
-  initialStatus,
-  initialProgress,
-  initialStage,
-  initialSegments,
-  initialError,
-  initialSummary,
-  initialChapters,
-  initialHighlights,
-  initialAsrModel,
-  initialRequestedAsrModel,
-  initialAsrFallback,
+  initial,
+  requestedAsrModel,
 }: {
   id: string;
-  initialStatus: string;
-  initialProgress: number;
-  initialStage: string | null;
-  initialSegments: Segment[];
-  initialError: string | null;
-  initialSummary: string | null;
-  initialChapters: Chapter[];
-  initialHighlights: Highlight[];
-  initialAsrModel: string;
-  initialRequestedAsrModel: string;
-  initialAsrFallback: boolean;
-}) {
+  initial: StreamState;
+  requestedAsrModel: string;
+}): StreamState & {
+  setSegments: (segs: Segment[]) => void;
+  retry: () => void;
+  regenerate: (kind: InsightKind) => Promise<void>;
+  saveSegment: (index: number, nextText: string) => Promise<void>;
+} {
   const router = useRouter();
-  const [status, setStatus] = useState(initialStatus);
-  const [progress, setProgress] = useState(initialProgress);
-  const [stage, setStage] = useState<string | null>(initialStage);
-  const [segments, setSegments] = useState<Segment[]>(initialSegments);
-  const [error, setError] = useState<string | null>(initialError);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [summary, setSummary] = useState<string | null>(initialSummary);
-  const [chapters, setChapters] = useState<Chapter[]>(initialChapters);
-  const [highlights, setHighlights] = useState<Highlight[]>(initialHighlights);
-  const [summaryState, setSummaryState] = useState<"idle" | "loading" | "error">("idle");
-  const [chaptersState, setChaptersState] = useState<"idle" | "loading" | "error">("idle");
-  const [highlightsState, setHighlightsState] = useState<"idle" | "loading" | "error">("idle");
-  const [asrModel, setAsrModel] = useState(initialAsrModel);
-  const [asrFallback, setAsrFallback] = useState(initialAsrFallback);
-  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+
+  const [status, setStatus] = useState(initial.status);
+  const [progress, setProgress] = useState(initial.progress);
+  const [stage, setStage] = useState<string | null>(initial.stage);
+  const [segments, setSegments] = useState<Segment[]>(initial.segments);
+  const [error, setError] = useState<string | null>(initial.error);
+  const [summary, setSummary] = useState<string | null>(initial.summary);
+  const [chapters, setChapters] = useState<Chapter[]>(initial.chapters);
+  const [highlights, setHighlights] = useState<Highlight[]>(initial.highlights);
+  const [summaryState, setSummaryState] = useState<"idle" | "loading" | "error">(
+    initial.summaryState,
+  );
+  const [chaptersState, setChaptersState] = useState<"idle" | "loading" | "error">(
+    initial.chaptersState,
+  );
+  const [highlightsState, setHighlightsState] = useState<"idle" | "loading" | "error">(
+    initial.highlightsState,
+  );
+  const [asrModel, setAsrModel] = useState(initial.asrModel);
+  const [asrFallback, setAsrFallback] = useState(initial.asrFallback);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(initial.fallbackReason);
+
+  // `streamNonce` is the explicit retry trigger. Incrementing it causes
+  // the useEffect below to re-run and start a new stream.
   const [streamNonce, setStreamNonce] = useState(0);
-  const waveRef = useRef<WaveformHandle | null>(null);
-  const segmentListRef = useRef<SegmentListHandle | null>(null);
+
+  // statusRef lets the useEffect closure read the current status without
+  // adding it to the dep array (which would abort/restart mid-stream).
   const statusRef = useRef(status);
   statusRef.current = status;
 
@@ -134,7 +145,7 @@ export function TranscriptRunner({
           signal: controller.signal,
         });
         if (cancelled) {
-          res.body?.cancel().catch(() => { });
+          res.body?.cancel().catch(() => {});
           return;
         }
         if (!res.ok || !res.body) {
@@ -197,8 +208,8 @@ export function TranscriptRunner({
           if (event.kind === "summary") {
             const s =
               typeof event.data === "object" &&
-                event.data &&
-                "summary" in (event.data as Record<string, unknown>)
+              event.data &&
+              "summary" in (event.data as Record<string, unknown>)
                 ? String((event.data as Record<string, unknown>).summary ?? "")
                 : null;
             setSummary(s);
@@ -227,7 +238,7 @@ export function TranscriptRunner({
       cancelled = true;
       if (reader) {
         // Graceful: close the stream without producing an AbortError.
-        reader.cancel().catch(() => { });
+        reader.cancel().catch(() => {});
       } else {
         // Fetch still pending — abort it so the backend doesn't start a
         // redundant FastAPI call (yt-dlp concurrency → HTTP 416). The
@@ -238,13 +249,16 @@ export function TranscriptRunner({
     };
   }, [id, streamNonce, router]);
 
-  const audioSrc = `/api/transcriptions/${id}/audio`;
-
-  const seekTo = useCallback((sec: number) => {
-    waveRef.current?.seekTo(sec);
-    waveRef.current?.play();
-    segmentListRef.current?.scrollToTime(sec);
-  }, []);
+  const retry = useCallback(() => {
+    setStatus("pending");
+    setProgress(0);
+    setStage("starting");
+    setError(null);
+    setAsrModel(requestedAsrModel);
+    setAsrFallback(false);
+    setFallbackReason(null);
+    setStreamNonce((n) => n + 1);
+  }, [requestedAsrModel]);
 
   const saveSegment = useCallback(
     async (index: number, nextText: string) => {
@@ -261,7 +275,7 @@ export function TranscriptRunner({
   );
 
   const regenerate = useCallback(
-    async (kind: "summary" | "chapters" | "highlights") => {
+    async (kind: InsightKind) => {
       const setter =
         kind === "summary"
           ? setSummaryState
@@ -308,7 +322,7 @@ export function TranscriptRunner({
               } else if (ev.type === "insight" && ev.status === "error") {
                 setter("error");
               }
-            } catch { }
+            } catch {}
           }
         }
       } catch {
@@ -318,135 +332,26 @@ export function TranscriptRunner({
     [id],
   );
 
-  const isReady = segments.length > 0;
-
-  return (
-    <div className="flex flex-1">
-      <div className="flex flex-1 flex-col px-6 py-6">
-        {asrFallback ? (
-          <FallbackBanner
-            requested={initialRequestedAsrModel}
-            used={asrModel}
-            reason={fallbackReason}
-          />
-        ) : null}
-
-        {(status === "processing" || status === "pending") && !isReady ? (
-          <ProgressPanel stage={stage} progress={progress} />
-        ) : null}
-
-        {status === "failed" ? (
-          <div className="mb-6 flex items-start justify-between gap-4 rounded-xl border border-danger/40 bg-danger/10 p-5 text-sm text-danger">
-            <div className="min-w-0">
-              <div className="font-medium">Transcription failed</div>
-              {error ? <div className="mt-1 break-words font-mono text-xs">{error}</div> : null}
-            </div>
-            <button
-              onClick={() => {
-                setStatus("pending");
-                setProgress(0);
-                setStage("starting");
-                setError(null);
-                setAsrModel(initialRequestedAsrModel);
-                setAsrFallback(false);
-                setFallbackReason(null);
-                setStreamNonce((n) => n + 1);
-              }}
-              className="shrink-0 rounded-md border border-danger px-3 py-1.5 text-xs font-medium transition hover:bg-danger hover:text-background"
-            >
-              Retry
-            </button>
-          </div>
-        ) : null}
-
-        {isReady ? (
-          <div className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
-            <div className="min-w-0 flex-1">
-              <WaveformPlayer
-                src={audioSrc}
-                handleRef={waveRef}
-                onTimeUpdate={setCurrentTime}
-              />
-            </div>
-            <ExportMenu id={id} />
-          </div>
-        ) : null}
-
-        {isReady ? (
-          <SegmentList
-            ref={segmentListRef}
-            segments={segments}
-            chapters={chapters}
-            activeTime={currentTime}
-            onSeek={seekTo}
-            onEditSegment={saveSegment}
-            editable={status === "done"}
-          />
-        ) : status === "done" ? (
-          <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
-            No segments returned.
-          </div>
-        ) : null}
-      </div>
-      {isReady && status !== "failed" ? (
-        <InsightsPanel
-          transcriptId={id}
-          summary={summary}
-          chapters={chapters}
-          highlights={highlights}
-          summaryState={summaryState}
-          chaptersState={chaptersState}
-          highlightsState={highlightsState}
-          onRegenerate={regenerate}
-          onSeek={seekTo}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function ProgressPanel({ stage, progress }: { stage: string | null; progress: number }) {
-  return (
-    <div className="mb-6 rounded-xl border border-border bg-surface p-5">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium capitalize">{stage ?? "starting"}…</span>
-        <span className="font-mono text-muted">{progress}%</span>
-      </div>
-      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-background">
-        <div
-          className="h-full bg-accent transition-all duration-300"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function FallbackBanner({
-  requested,
-  used,
-  reason,
-}: {
-  requested: string;
-  used: string;
-  reason: string | null;
-}) {
-  const reqLabel = getModel(requested).label;
-  const usedLabel = getModel(used).label;
-  const reasonText =
-    reason === "unsupported_language"
-      ? "unsupported language"
-      : reason === "grpc_error"
-        ? "backend error"
-        : reason === "transcribe_error"
-          ? "transcription error"
-          : null;
-  return (
-    <div className="mb-6 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
-      <div className="font-medium">
-        Ran with {usedLabel} <span className="text-muted">(requested {reqLabel}
-          {reasonText ? ` — ${reasonText}` : ""})</span>
-      </div>
-    </div>
-  );
+  return {
+    // StreamState fields
+    status,
+    progress,
+    stage,
+    error,
+    segments,
+    summary,
+    chapters,
+    highlights,
+    summaryState,
+    chaptersState,
+    highlightsState,
+    asrModel,
+    asrFallback,
+    fallbackReason,
+    // Mutators / actions
+    setSegments,
+    retry,
+    regenerate,
+    saveSegment,
+  };
 }
