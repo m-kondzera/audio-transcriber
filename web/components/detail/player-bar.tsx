@@ -13,7 +13,7 @@ export function PlayerBar({
   currentTime,
   playing,
   speed,
-  onSeek,
+  onTimeUpdate,
   onSkip,
   onTogglePlay,
   onSpeedChange,
@@ -24,7 +24,7 @@ export function PlayerBar({
   currentTime: number;
   playing: boolean;
   speed: number;
-  onSeek: (sec: number) => void;
+  onTimeUpdate: (sec: number) => void;
   onSkip: (deltaSec: number) => void;
   onTogglePlay: () => void;
   onSpeedChange: () => void;
@@ -103,7 +103,7 @@ export function PlayerBar({
         <WaveformPlayer
           src={src}
           handleRef={waveRef}
-          onTimeUpdate={onSeek}
+          onTimeUpdate={onTimeUpdate}
           hideDefaultControls
         />
         <div
