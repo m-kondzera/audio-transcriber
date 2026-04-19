@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
+import { parseBigSummary, type BigSummary, type ActionsState } from "@/lib/big-summary";
 
 // AbortController + marker required for React 19 Strict Mode dev double-mount.
 // Calling controller.abort(reason) on a pending fetch produces multiple
@@ -32,7 +33,7 @@ if (typeof window !== "undefined") {
   }
 }
 
-export type InsightKind = "summary" | "chapters" | "highlights";
+export type InsightKind = "big_summary" | "chapters" | "highlights";
 
 export type PipelineEvent =
   | { type: "progress"; stage: string; pct: number; chunk?: number; chunks?: number }
@@ -58,10 +59,11 @@ export type StreamState = {
   stage: string | null;
   error: string | null;
   segments: Segment[];
-  summary: string | null;
+  bigSummary: BigSummary | null;
+  actionsState: ActionsState;
   chapters: Chapter[];
   highlights: Highlight[];
-  summaryState: "idle" | "loading" | "error";
+  bigSummaryState: "idle" | "loading" | "error";
   chaptersState: "idle" | "loading" | "error";
   highlightsState: "idle" | "loading" | "error";
   asrModel: string;
@@ -90,11 +92,12 @@ export function useTranscriptionStream({
   const [stage, setStage] = useState<string | null>(initial.stage);
   const [segments, setSegments] = useState<Segment[]>(initial.segments);
   const [error, setError] = useState<string | null>(initial.error);
-  const [summary, setSummary] = useState<string | null>(initial.summary);
+  const [bigSummary, setBigSummary] = useState<BigSummary | null>(initial.bigSummary);
+  const [actionsState] = useState<ActionsState>(initial.actionsState);
   const [chapters, setChapters] = useState<Chapter[]>(initial.chapters);
   const [highlights, setHighlights] = useState<Highlight[]>(initial.highlights);
-  const [summaryState, setSummaryState] = useState<"idle" | "loading" | "error">(
-    initial.summaryState,
+  const [bigSummaryState, setBigSummaryState] = useState<"idle" | "loading" | "error">(
+    initial.bigSummaryState,
   );
   const [chaptersState, setChaptersState] = useState<"idle" | "loading" | "error">(
     initial.chaptersState,
@@ -194,8 +197,8 @@ export function useTranscriptionStream({
         setFallbackReason(event.reason);
       } else if (event.type === "insight") {
         const setter =
-          event.kind === "summary"
-            ? setSummaryState
+          event.kind === "big_summary"
+            ? setBigSummaryState
             : event.kind === "chapters"
               ? setChaptersState
               : setHighlightsState;
@@ -205,14 +208,8 @@ export function useTranscriptionStream({
           setter("error");
         } else {
           setter("idle");
-          if (event.kind === "summary") {
-            const s =
-              typeof event.data === "object" &&
-              event.data &&
-              "summary" in (event.data as Record<string, unknown>)
-                ? String((event.data as Record<string, unknown>).summary ?? "")
-                : null;
-            setSummary(s);
+          if (event.kind === "big_summary") {
+            setBigSummary(parseBigSummary(event.data as Parameters<typeof parseBigSummary>[0]));
           } else if (event.kind === "chapters") {
             setChapters(Array.isArray(event.data) ? (event.data as Chapter[]) : []);
           } else {
@@ -277,8 +274,8 @@ export function useTranscriptionStream({
   const regenerate = useCallback(
     async (kind: InsightKind) => {
       const setter =
-        kind === "summary"
-          ? setSummaryState
+        kind === "big_summary"
+          ? setBigSummaryState
           : kind === "chapters"
             ? setChaptersState
             : setHighlightsState;
@@ -307,12 +304,8 @@ export function useTranscriptionStream({
             try {
               const ev = JSON.parse(payload);
               if (ev.type === "insight" && ev.status === "done") {
-                if (kind === "summary") {
-                  const s =
-                    typeof ev.data === "object" && ev.data && "summary" in ev.data
-                      ? String(ev.data.summary ?? "")
-                      : null;
-                  setSummary(s);
+                if (kind === "big_summary") {
+                  setBigSummary(parseBigSummary(ev.data));
                 } else if (kind === "chapters") {
                   setChapters(Array.isArray(ev.data) ? ev.data : []);
                 } else {
@@ -339,10 +332,11 @@ export function useTranscriptionStream({
     stage,
     error,
     segments,
-    summary,
+    bigSummary,
+    actionsState,
     chapters,
     highlights,
-    summaryState,
+    bigSummaryState,
     chaptersState,
     highlightsState,
     asrModel,

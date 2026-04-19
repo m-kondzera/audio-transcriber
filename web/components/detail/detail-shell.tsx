@@ -146,9 +146,17 @@ export function DetailShell({
       <section className="flex-1 px-6 py-8 pb-24">
         {state.activeTab === "summary" ? (
           <SummaryTab
-            summary={stream.summary}
-            state={stream.summaryState}
-            onRegenerate={() => stream.regenerate("summary")}
+            transcriptId={transcript.id}
+            summary={stream.bigSummary}
+            actionsState={stream.actionsState}
+            state={stream.bigSummaryState}
+            segments={stream.segments}
+            chapters={stream.chapters}
+            highlights={stream.highlights}
+            language={transcript.language}
+            durationSec={transcript.durationSec}
+            onJump={onJumpToTranscript}
+            onRegenerate={() => stream.regenerate("big_summary")}
           />
         ) : state.activeTab === "transcript" ? (
           isReady ? (

@@ -163,3 +163,72 @@ def highlights(segments: list[Segment]) -> HighlightsResult | None:
         if 3 <= len(cleaned) <= 5:
             return HighlightsResult(highlights=cleaned)
     return None
+
+
+class KeyPoint(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    detail: str = Field(min_length=1)
+    time: float                                  # seconds
+
+
+class ActionItem(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class BigSummary(BaseModel):
+    tldr: str = Field(min_length=1)              # 3–6 sentences
+    key_points: list[KeyPoint] = Field(min_length=3, max_length=7)
+    actions: list[ActionItem] = Field(max_length=10)
+    questions: list[str] = Field(max_length=8)
+
+
+def big_summary(segments: list[Segment]) -> BigSummary | None:
+    """Single-call summary with TL;DR + key points + actions + questions.
+
+    Time field on each key point is snapped to one of the segment starts so
+    the UI can pass the value straight to seek. If both attempts return
+    invalid JSON we surface None; the caller (main.py _emit_insights) is
+    responsible for the tldr-only fallback path.
+    """
+    if not segments:
+        return None
+    outline = [
+        {"i": i, "start": round(s.start, 2), "end": round(s.end, 2),
+         "text": s.text[:200]}
+        for i, s in enumerate(segments)
+    ]
+    prompt = (
+        "Read this transcript outline and produce a big summary.\n\n"
+        "TL;DR: 3–6 sentences in the source language, no editorialization.\n"
+        "key_points: 3–7 items. Each has title (<=120 chars), detail (1–3 sentences), "
+        "and time (seconds) that MUST equal one of the listed segment starts. "
+        "Order chronologically.\n"
+        "actions: up to 10 commitments inferred from speakers. Empty list OK.\n"
+        "questions: up to 8 core questions the discussion addressed. "
+        "Empty list for monologues.\n\n"
+        'Respond as JSON: {"tldr":"...", "key_points":[{"title":"...","detail":"...","time":N}], '
+        '"actions":[{"text":"..."}], "questions":["..."]}\n\n'
+        "Outline (index | start | end | text):\n"
+        + "\n".join(f"{o['i']} | {o['start']} | {o['end']} | {o['text']}" for o in outline)
+    )
+    boundaries = [s.start for s in segments]
+    for attempt in (False, True):
+        raw = _chat(prompt, strict=attempt)
+        try:
+            parsed = BigSummary.model_validate(_parse_json(raw))
+        except (ValidationError, ValueError, json.JSONDecodeError):
+            continue
+        snapped: list[KeyPoint] = []
+        for kp in parsed.key_points:
+            s = _snap_to_boundary(kp.time, boundaries, tol=0.5)
+            if s is None:
+                continue
+            snapped.append(KeyPoint(title=kp.title, detail=kp.detail, time=s))
+        if 3 <= len(snapped) <= 7:
+            return BigSummary(
+                tldr=parsed.tldr,
+                key_points=snapped,
+                actions=parsed.actions,
+                questions=parsed.questions,
+            )
+    return None

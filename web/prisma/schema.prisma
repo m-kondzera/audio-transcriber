@@ -104,12 +104,13 @@ model Transcript {
   stage    String?
   error    String?
 
-  durationSec Float?
-  segments    String? // JSON-encoded array of segments
-  text        String?
-  summary     String?
-  chapters    String? // JSON-encoded [{title, start, end}]
-  highlights  String? // JSON-encoded [{text, start, end}]
+  durationSec  Float?
+  segments     String? // JSON-encoded segments
+  text         String?
+  summaryJson  Json?   // {tldr, keyPoints[], actions[], questions[]}
+  actionsState Json?   // {"0": true, "2": true, ...}
+  chapters     String? // JSON-encoded
+  highlights   String? // JSON-encoded
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
