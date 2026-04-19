@@ -7,7 +7,14 @@
       "Bash(ffmpeg -version)",
       "Bash(py -0)",
       "Bash(py --list)",
-      "Bash(./node_modules/.bin/tsc --noEmit)"
+      "Bash(./node_modules/.bin/tsc --noEmit)",
+      "Bash(rmdir /tmp/design)",
+      "Bash(cp \"/c/Users/Maxim/.claude/projects/D--projects-audio-transcriber/63901056-02f0-4172-a91f-211ad818b5c1/tool-results/webfetch-1776541441885-knt92i.bin\" /tmp/d.gz)",
+      "Bash(gunzip -f /tmp/d.gz)",
+      "Read(//tmp/**)",
+      "Bash(cp \"/c/Users/Maxim/.claude/projects/D--projects-audio-transcriber/e6f954c2-7086-4a73-9bb0-02a1fd8fa01c/tool-results/webfetch-1776543041610-my4tm9.bin\" /tmp/design.tgz)",
+      "Bash(mkdir -p /tmp/design)",
+      "Bash(tar -xzf /tmp/design.tgz -C /tmp/design)"
     ]
   }
 }

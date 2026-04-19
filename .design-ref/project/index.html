@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scribe — Redesign</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" src="data.jsx"></script>
+  <script type="text/babel" src="atoms.jsx"></script>
+  <script type="text/babel" src="sidebar.jsx"></script>
+  <script type="text/babel" src="library.jsx"></script>
+  <script type="text/babel" src="detail.jsx"></script>
+
+  <script type="text/babel">
+    const DEFAULTS = /*EDITMODE-BEGIN*/{
+      "defaultView": "cards",
+      "defaultRoute": "library",
+      "summaryMode": "overview",
+      "density": "comfortable"
+    }/*EDITMODE-END*/;
+
+    function persist(k, v) {
+      try { localStorage.setItem("scribe." + k, JSON.stringify(v)); } catch {}
+    }
+    function read(k, d) {
+      try { const v = localStorage.getItem("scribe." + k); return v ? JSON.parse(v) : d; } catch { return d; }
+    }
+
+    function App() {
+      const [route, setRoute] = React.useState(() => read("route", DEFAULTS.defaultRoute));
+      const [view, setView] = React.useState(() => read("view", DEFAULTS.defaultView));
+      const [currentFolder, setCurrentFolder] = React.useState(null);
+      const [summaryMode, setSummaryMode] = React.useState(DEFAULTS.summaryMode);
+      const [tweaksOn, setTweaksOn] = React.useState(false);
+
+      React.useEffect(() => { persist("view", view); }, [view]);
+      React.useEffect(() => { persist("route", route); }, [route]);
+
+      // Tweaks protocol
+      React.useEffect(() => {
+        const onMsg = (e) => {
+          const d = e.data;
+          if (!d || typeof d !== "object") return;
+          if (d.type === "__activate_edit_mode") setTweaksOn(true);
+          if (d.type === "__deactivate_edit_mode") setTweaksOn(false);
+        };
+        window.addEventListener("message", onMsg);
+        window.parent.postMessage({ type: "__edit_mode_available" }, "*");
+        return () => window.removeEventListener("message", onMsg);
+      }, []);
+
+      const openDetail = (id) => setRoute("detail");
+      const back = () => setRoute("library");
+
+      return (
+        <div className="flex min-h-screen" data-screen-label={route === "detail" ? "Detail — Transcript" : "Library"}>
+          <Sidebar currentFolder={currentFolder} onFolder={setCurrentFolder} route={route} onRoute={setRoute} />
+          {route === "library" ? (
+            <Library onOpen={openDetail} view={view} setView={setView} currentFolder={currentFolder} setCurrentFolder={setCurrentFolder} />
+          ) : (
+            <Detail onBack={back} summaryMode={summaryMode} setSummaryMode={setSummaryMode} />
+          )}
+          {tweaksOn && <TweaksPanel
+            view={view} setView={setView}
+            route={route} setRoute={setRoute}
+          />}
+        </div>
+      );
+    }
+
+    function TweaksPanel({ view, setView, route, setRoute }) {
+      const applyKey = (k, v) => {
+        window.parent.postMessage({ type: "__edit_mode_set_keys", edits: { [k]: v } }, "*");
+      };
+      return (
+        <div className="tweaks">
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-[12px] font-bold tracking-wide">Tweaks</div>
+            <div className="text-[10px] mono" style={{ color: "var(--muted-2)" }}>scribe</div>
+          </div>
+          <div className="hr-dim mb-2" />
+
+          <label>
+            <span>Screen</span>
+            <select value={route} onChange={(e) => setRoute(e.target.value)}>
+              <option value="library">Library</option>
+              <option value="detail">Transcript detail</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Default view</span>
+            <select value={view} onChange={(e) => { setView(e.target.value); applyKey("defaultView", e.target.value); }}>
+              <option value="cards">Cards</option>
+              <option value="list">List</option>
+              <option value="table">Table</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Tip</span>
+            <span className="text-[10.5px]" style={{ color: "var(--muted)" }}>Click a card to open. Toggle <b>Select</b> for bulk mode.</span>
+          </label>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

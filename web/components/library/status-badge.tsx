@@ -15,8 +15,8 @@ export function StatusBadge({
   if (compact) {
     if (status === "done") {
       return (
-        <span className="text-[10px] rounded px-1 py-0.5 font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          OK
+        <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+          Done
         </span>
       );
     }

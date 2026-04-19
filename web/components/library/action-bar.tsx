@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   Copy,
   Download,
   FolderInput,
@@ -19,7 +20,6 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@/components/ui/modal";
-import { ExportModal } from "@/components/detail/export-modal/export-modal";
 import type { LibraryTranscript } from "./transcript-card";
 
 /* ---------- inner: MoveMenu ---------- */
@@ -132,22 +132,28 @@ export function ActionBar({
   onSelectAll,
   allSelected,
   folderNames,
+  onExport,
 }: {
   items: LibraryTranscript[];
   onClear: () => void;
   onSelectAll: () => void;
   allSelected: boolean;
   folderNames: Record<string, string>;
+  onExport: () => void;
 }) {
   const [menu, setMenu] = useState<null | "move">(null);
-  const [exportOpen, setExportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const count = items.length;
   const visible = count > 0;
   const totalDur = items.reduce((s, t) => s + (t.durationSec ?? 0), 0);
   const barRef = useRef<HTMLDivElement | null>(null);
+  const copiedTimer = useRef<number | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
 
   // folder label for the summary
   const folderLabel = (() => {
@@ -177,7 +183,45 @@ export function ActionBar({
       .join("\n\n---\n\n");
     try {
       await navigator.clipboard.writeText(joined);
+      setCopied(true);
+      if (copiedTimer.current) window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 1500);
     } catch {}
+  };
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) window.clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!renameOpen) return;
+    const id = window.requestAnimationFrame(() => {
+      const el = renameInputRef.current;
+      if (!el) return;
+      el.focus();
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [renameOpen]);
+
+  const doRename = () => {
+    const t = items[0];
+    if (!t) return;
+    const next = renameDraft.trim();
+    if (!next || next === t.title) return;
+    startTransition(async () => {
+      await fetch(`/api/transcriptions/${t.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: next }),
+      });
+      setRenameOpen(false);
+      router.refresh();
+    });
   };
 
   const doDelete = () => {
@@ -235,7 +279,7 @@ export function ActionBar({
         <span className="mx-1 h-8 w-px bg-border" />
 
         <BarBtn
-          onClick={() => setExportOpen(true)}
+          onClick={onExport}
           icon={<Download className="h-3.5 w-3.5" />}
           label="Export"
         />
@@ -248,21 +292,22 @@ export function ActionBar({
         {count === 1 ? (
           <BarBtn
             onClick={copyText}
-            icon={<Copy className="h-3.5 w-3.5" />}
-            label="Copy text"
+            active={copied}
+            icon={
+              copied ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )
+            }
+            label={copied ? "Copied" : "Copy text"}
           />
         ) : null}
         {count === 1 ? (
           <BarBtn
             onClick={() => {
-              const t = items[0];
-              const next = window.prompt("Rename transcript", t.title);
-              if (!next || next === t.title) return;
-              fetch(`/api/transcriptions/${t.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ title: next.trim() }),
-              }).then(() => router.refresh());
+              setRenameDraft(items[0].title);
+              setRenameOpen(true);
             }}
             icon={<Pencil className="h-3.5 w-3.5" />}
             label="Rename"
@@ -282,8 +327,8 @@ export function ActionBar({
 
         <button
           type="button"
-          onClick={onSelectAll}
-          className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted transition hover:text-foreground"
+          onClick={allSelected ? onClear : onSelectAll}
+          className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted transition hover:bg-[var(--overlay-1)] hover:text-foreground"
         >
           {allSelected ? "Deselect all" : "Select all"}
         </button>
@@ -297,12 +342,56 @@ export function ActionBar({
         </button>
       </div>
 
-      {/* Export modal */}
-      <ExportModal
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        mode={{ kind: "bundle", ids: items.map((i) => i.id) }}
-      />
+      {/* Rename modal */}
+      {count === 1 ? (
+        <Modal
+          open={renameOpen}
+          onClose={() => !pending && setRenameOpen(false)}
+          labelledBy="bulk-rename-title"
+        >
+          <ModalHeader
+            id="bulk-rename-title"
+            icon={<Pencil className="h-5 w-5" />}
+            title="Rename transcript"
+            onClose={() => !pending && setRenameOpen(false)}
+          />
+          <ModalBody>
+            <input
+              ref={renameInputRef}
+              value={renameDraft}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  doRename();
+                }
+              }}
+              disabled={pending}
+              className="w-full rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] px-3 py-2 text-sm outline-none transition focus:border-accent/50 focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
+            />
+          </ModalBody>
+          <ModalFooter>
+            <ModalButton
+              variant="ghost"
+              onClick={() => setRenameOpen(false)}
+              disabled={pending}
+            >
+              Cancel
+            </ModalButton>
+            <ModalButton
+              variant="accent"
+              onClick={doRename}
+              disabled={
+                pending ||
+                !renameDraft.trim() ||
+                renameDraft.trim() === items[0]?.title
+              }
+            >
+              {pending ? "Saving…" : "Save"}
+            </ModalButton>
+          </ModalFooter>
+        </Modal>
+      ) : null}
 
       {/* Delete confirm modal */}
       <Modal

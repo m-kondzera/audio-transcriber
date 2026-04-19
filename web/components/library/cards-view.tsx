@@ -2,13 +2,12 @@
 import { TranscriptCard, type LibraryTranscript } from "./transcript-card";
 
 export function CardsView({
-  items, has, bulkMode, onToggle, onEnterBulk, onExport,
+  items, has, bulkMode, onToggle, onExport,
 }: {
   items: LibraryTranscript[];
   has: (id: string) => boolean;
   bulkMode: boolean;
   onToggle: (id: string) => void;
-  onEnterBulk: (id: string) => void;
   onExport?: (id: string) => void;
 }) {
   return (
@@ -20,7 +19,6 @@ export function CardsView({
           bulkMode={bulkMode}
           isSel={has(t.id)}
           onToggle={() => onToggle(t.id)}
-          onEnterBulk={() => onEnterBulk(t.id)}
           onExport={onExport}
         />
       ))}

@@ -1,0 +1,175 @@
+/* Scribe redesign — matches the real app's CSS variables (web/app/globals.css) */
+
+:root {
+  --background: #09090b;
+  --surface: #18181b;
+  --surface-2: #1e1e22;
+  --foreground: #fafafa;
+  --muted: #a1a1aa;
+  --muted-2: #71717a;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --accent: #00e28e;
+  --accent-dim: #00c97e;
+  --accent-foreground: #001f11;
+  --danger: #ef4444;
+  --warn: #fbbf24;
+  --info: #60a5fa;
+  --overlay-1: rgba(255, 255, 255, 0.05);
+  --overlay-2: rgba(255, 255, 255, 0.10);
+  --overlay-3: rgba(0, 0, 0, 0.20);
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-image:
+    radial-gradient(circle at 15% 50%, rgba(139, 92, 246, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 85% 30%, rgba(99, 102, 241, 0.04) 0%, transparent 50%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.mono { font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+::selection { background: rgba(0,226,142,0.3); color: var(--foreground); }
+
+/* Reusable: soft glass surface */
+.glass {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+/* Pill button accent */
+.btn-accent {
+  background: linear-gradient(to bottom, var(--accent), var(--accent-dim));
+  color: var(--accent-foreground);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.25),
+    0 8px 20px -6px rgba(0,226,142,0.45);
+  transition: all .2s ease;
+}
+.btn-accent:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 12px 28px -8px rgba(0,226,142,0.6); }
+.btn-accent:active { transform: translateY(0); }
+
+/* Generic ghost button */
+.btn-ghost {
+  background: var(--overlay-1);
+  border: 1px solid var(--overlay-2);
+  color: var(--foreground);
+  transition: all .15s ease;
+}
+.btn-ghost:hover { background: var(--overlay-2); border-color: var(--border-strong); }
+
+/* Tab underline */
+.tab-underline {
+  position: relative;
+  color: var(--muted);
+  transition: color .15s ease;
+}
+.tab-underline.is-active { color: var(--foreground); }
+.tab-underline.is-active::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -9px;
+  height: 2px; background: var(--accent); border-radius: 2px;
+}
+
+/* Progress bar */
+.progress-bar {
+  background: var(--accent);
+  box-shadow: 0 0 16px rgba(0,226,142,0.5);
+}
+
+/* Subtle divider */
+.hr-dim { height: 1px; background: var(--border); }
+
+/* Animated dot */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.dot-pulse { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+/* Utility */
+.shadow-soft { box-shadow: 0 1px 0 rgba(255,255,255,0.02) inset, 0 10px 40px -20px rgba(0,0,0,0.5); }
+.ring-accent { box-shadow: 0 0 0 1px rgba(0,226,142,0.45), 0 0 0 4px rgba(0,226,142,0.12); }
+
+/* Waveform mock */
+.wave-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+}
+.wave-bars > span {
+  flex: 1;
+  min-width: 2px;
+  background: rgba(0,226,142,0.28);
+  border-radius: 2px;
+}
+.wave-bars > span.played { background: var(--accent); }
+
+/* Segment flash on click */
+@keyframes flash { 0% { background: rgba(0,226,142,0.22); } 100% { background: transparent; } }
+.seg-flash { animation: flash .6s ease-out; }
+
+/* Summary type */
+.prose-summary {
+  font-size: 17px;
+  line-height: 1.75;
+  color: #e4e4e7;
+  max-width: 68ch;
+}
+.prose-summary p + p { margin-top: 1rem; }
+
+.kbd {
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--overlay-1);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* Transcript row hover */
+.seg-row { transition: background .15s ease, border-color .15s ease; }
+.seg-row:hover { background: var(--overlay-1); }
+.seg-row.active { background: rgba(0,226,142,0.06); border-color: rgba(0,226,142,0.35); }
+
+/* Tweaks panel */
+.tweaks {
+  position: fixed; right: 16px; bottom: 16px;
+  width: 280px; z-index: 50;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 20px 50px -10px rgba(0,0,0,0.6);
+}
+.tweaks label { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 10px 0; }
+.tweaks select, .tweaks input[type="text"] {
+  background: var(--overlay-1); border: 1px solid var(--border);
+  color: var(--foreground); border-radius: 8px; padding: 4px 8px; font-size: 12px;
+}
+
+/* Avoid iOS tap color flash */
+button, a { -webkit-tap-highlight-color: transparent; }
+
+/* Focus ring */
+:focus-visible { outline: 2px solid rgba(0,226,142,0.6); outline-offset: 2px; }

@@ -1,15 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AudioLines, Plus } from "lucide-react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AudioLines, AlertTriangle, Plus } from "lucide-react";
 import { LibraryHeader } from "./library-header";
+import { LibraryToolbar } from "./library-toolbar";
 import { CardsView } from "./cards-view";
 import { TableView } from "./table-view";
 import { ActionBar } from "./action-bar";
 import { useSelection } from "./use-selection";
 import type { LibraryTranscript } from "./transcript-card";
 import { ExportModal } from "@/components/detail/export-modal/export-modal";
+import {
+  Modal,
+  ModalBody,
+  ModalButton,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/ui/modal";
+import { NewTranscriptionForm } from "@/components/new-form";
 
 type View = "cards" | "table";
 type Sort = "recent" | "duration";
@@ -28,14 +37,18 @@ export function LibraryView({
   folderId: string | undefined;
   folderName: string | null;
 }) {
-  const [view, setView] = useState<View>("cards");
+  const router = useRouter();
+  const [view, setView] = useState<View>("table");
   const [sort, setSort] = useState<Sort>("recent");
   const [query, setQuery] = useState(q ?? "");
   const [bulkMode, setBulkMode] = useState(false);
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
   const [exportOpenForId, setExportOpenForId] = useState<string | null>(null);
+  const [bulkExportOpen, setBulkExportOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const dirtyRef = useRef(false);
 
-  // Hydrate from localStorage once on mount.
   useEffect(() => {
     try {
       const v = window.localStorage.getItem(VIEW_KEY);
@@ -45,7 +58,6 @@ export function LibraryView({
     } catch {}
   }, []);
 
-  // Persist on change.
   const changeView = (v: View) => {
     setView(v);
     try { window.localStorage.setItem(VIEW_KEY, v); } catch {}
@@ -55,7 +67,6 @@ export function LibraryView({
     try { window.localStorage.setItem(SORT_KEY, s); } catch {}
   };
 
-  // Folder names (shared by ActionBar + TableView).
   useEffect(() => {
     let cancelled = false;
     fetch("/api/folders")
@@ -75,7 +86,6 @@ export function LibraryView({
     if (sort === "duration") {
       arr.sort((a, b) => (b.durationSec ?? 0) - (a.durationSec ?? 0));
     }
-    // "recent" == server-side default (createdAt desc) → no re-sort needed.
     return arr;
   }, [transcripts, sort]);
 
@@ -85,24 +95,56 @@ export function LibraryView({
     setBulkMode((v) => !v);
     sel.clear();
   };
-  const enterBulkAndSelect = (id: string) => {
-    setBulkMode(true);
-    if (!sel.has(id)) sel.toggle(id);
+
+  const tryClose = useCallback(() => {
+    if (dirtyRef.current) setDiscardOpen(true);
+    else setNewOpen(false);
+  }, []);
+
+  const confirmDiscard = () => {
+    dirtyRef.current = false;
+    setDiscardOpen(false);
+    setNewOpen(false);
   };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (newOpen) return;
+      const t = e.target as HTMLElement | null;
+      if (t && t.matches("input, textarea, [contenteditable='true']")) return;
+      e.preventDefault();
+      setNewOpen(true);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [newOpen]);
+
+  const handleDirtyChange = useCallback((d: boolean) => {
+    dirtyRef.current = d;
+  }, []);
+
+  const handleSuccess = useCallback(() => {
+    dirtyRef.current = false;
+    setNewOpen(false);
+    router.refresh();
+  }, [router]);
 
   return (
     <div className="flex flex-1 flex-col">
-      <LibraryHeader
-        count={sorted.length}
-        folderName={folderName}
+      <LibraryHeader count={sorted.length} folderName={folderName} />
+
+      <LibraryToolbar
         query={query}
         onQueryChange={setQuery}
-        sort={sort}
-        onSortChange={changeSort}
         view={view}
         onViewChange={changeView}
+        sort={sort}
+        onSortChange={changeSort}
         bulkMode={bulkMode}
         onBulkToggle={toggleBulk}
+        onNew={() => setNewOpen(true)}
         folderIdHidden={folderId}
       />
 
@@ -115,7 +157,6 @@ export function LibraryView({
             has={sel.has}
             bulkMode={bulkMode}
             onToggle={sel.toggle}
-            onEnterBulk={enterBulkAndSelect}
             onExport={setExportOpenForId}
           />
         ) : (
@@ -124,7 +165,6 @@ export function LibraryView({
             has={sel.has}
             bulkMode={bulkMode}
             onToggle={sel.toggle}
-            onEnterBulk={enterBulkAndSelect}
             folders={folderNames}
           />
         )}
@@ -137,6 +177,7 @@ export function LibraryView({
           onSelectAll={sel.selectAll}
           allSelected={sel.allSelected}
           folderNames={folderNames}
+          onExport={() => setBulkExportOpen(true)}
         />
       ) : null}
 
@@ -157,6 +198,60 @@ export function LibraryView({
           }}
         />
       ) : null}
+
+      {bulkExportOpen && sel.selectedList.length > 0 ? (
+        <ExportModal
+          open
+          onClose={() => setBulkExportOpen(false)}
+          mode={{ kind: "bundle", ids: sel.selectedList.map((i) => i.id) }}
+        />
+      ) : null}
+
+      {newOpen ? (
+        <Modal open onClose={tryClose} labelledBy="new-title">
+          <ModalHeader
+            id="new-title"
+            icon={<Plus className="h-5 w-5" />}
+            title="New transcription"
+            description="Upload a file or paste a YouTube URL."
+            onClose={tryClose}
+          />
+          <ModalBody>
+            <div className="max-h-[72vh] overflow-y-auto">
+              <NewTranscriptionForm
+                onSuccess={handleSuccess}
+                onDirtyChange={handleDirtyChange}
+              />
+            </div>
+          </ModalBody>
+        </Modal>
+      ) : null}
+
+      <Modal
+        open={discardOpen}
+        onClose={() => setDiscardOpen(false)}
+        labelledBy="discard-title"
+      >
+        <ModalHeader
+          id="discard-title"
+          tone="danger"
+          icon={<AlertTriangle className="h-5 w-5" />}
+          title="Discard changes?"
+          description="Your file or YouTube URL will be cleared."
+          onClose={() => setDiscardOpen(false)}
+        />
+        <ModalBody>
+          <div className="h-2" />
+        </ModalBody>
+        <ModalFooter>
+          <ModalButton variant="ghost" onClick={() => setDiscardOpen(false)}>
+            Keep editing
+          </ModalButton>
+          <ModalButton variant="danger" onClick={confirmDiscard}>
+            Discard
+          </ModalButton>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }
@@ -175,13 +270,6 @@ function EmptyState() {
       <p className="relative mt-3 max-w-[280px] text-base text-muted/80">
         Upload your first audio file or paste a YouTube URL to get started.
       </p>
-      <Link
-        href="/new"
-        className="relative mt-8 inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-accent to-[#00c97e] px-6 py-3 text-sm font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_10px_24px_-6px_rgba(0,226,142,0.5)] transition-all hover:scale-105 active:scale-95"
-      >
-        <Plus className="h-5 w-5" />
-        New transcription
-      </Link>
     </div>
   );
 }

@@ -55,14 +55,13 @@ function SelectCheckbox({
   );
 }
 
-const GRID = "28px 1fr 80px 80px 120px 120px 40px";
+const GRID = "28px 1fr 80px 80px 120px 120px";
 
 export function TranscriptRow({
   t,
   bulkMode,
   isSel,
   onToggle,
-  onEnterBulk,
   folders,
   zebra,
 }: {
@@ -70,7 +69,6 @@ export function TranscriptRow({
   bulkMode: boolean;
   isSel: boolean;
   onToggle: () => void;
-  onEnterBulk: () => void;
   folders: Record<string, string>;
   zebra: boolean;
 }): React.JSX.Element {
@@ -125,23 +123,6 @@ export function TranscriptRow({
     </>
   );
 
-  const moreCell = (
-    <div className="flex items-center justify-center">
-      <button
-        type="button"
-        onClick={onEnterBulk}
-        aria-label="More"
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted/60 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
-      >
-        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
-          <circle cx="8" cy="3.5" r="1.25" />
-          <circle cx="8" cy="8" r="1.25" />
-          <circle cx="8" cy="12.5" r="1.25" />
-        </svg>
-      </button>
-    </div>
-  );
-
   const sharedClass =
     "group grid items-center gap-4 px-4 py-3 transition-colors border-b border-[var(--overlay-1)] last:border-b-0";
 
@@ -154,7 +135,6 @@ export function TranscriptRow({
       >
         {checkboxCell}
         {linkCells}
-        {moreCell}
       </div>
     );
   }
@@ -169,7 +149,6 @@ export function TranscriptRow({
       >
         {linkCells}
       </Link>
-      {moreCell}
     </div>
   );
 }

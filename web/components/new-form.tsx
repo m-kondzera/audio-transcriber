@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { UploadCloud, Link as LinkIcon, Loader2, Play } from "lucide-react";
 import { ASR_MODELS, DEFAULT_MODEL_ID, LANGUAGE_LABELS, getModel } from "@/lib/asr-catalog";
 import { Select } from "@/components/ui/select";
@@ -17,9 +16,13 @@ type Prefs = {
   diarize: boolean;
 };
 
-export function NewTranscriptionForm() {
-  const router = useRouter();
-
+export function NewTranscriptionForm({
+  onSuccess,
+  onDirtyChange,
+}: {
+  onSuccess: (id: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const initialPrefs: Prefs = (() => {
     if (typeof window === "undefined") {
       return { model: DEFAULT_MODEL_ID, language: "multi", translate: false, diarize: false };
@@ -140,17 +143,27 @@ export function NewTranscriptionForm() {
       });
       if (!create.ok) throw new Error((await create.text()) || "Creation failed");
       const { id } = (await create.json()) as { id: string };
-      router.push(`/t/${id}`);
+      onSuccess(id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unknown error occurred");
       setBusy(false);
     }
   };
 
+  useEffect(() => {
+    if (!onDirtyChange) return;
+    const dirty =
+      (mode === "upload" && !!file) ||
+      (mode === "youtube" && url.trim().length > 0);
+    onDirtyChange(dirty);
+  }, [mode, file, url, onDirtyChange]);
+
   return (
-    <div className="glass-panel mx-auto flex w-full max-w-2xl flex-col gap-8 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
-      {/* Background ambient light */}
-      <div className="absolute -top-32 -left-32 w-64 h-64 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="relative flex w-full flex-col gap-6 p-6">
+      {/* Background ambient light (clipped to card so dropdowns can escape) */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+        <div className="absolute -left-32 -top-32 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
+      </div>
 
       {/* Segmented Control for Mode */}
       <div className="relative z-10 flex w-full rounded-2xl border border-[var(--overlay-2)] bg-[var(--overlay-3)] p-1 shadow-inner">
@@ -217,7 +230,7 @@ export function NewTranscriptionForm() {
         )}
       </div>
 
-      <div className="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <div className="relative z-20 grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <label className="text-xs font-bold uppercase tracking-wider text-muted pl-1">AI Model</label>
           <Select
@@ -275,7 +288,7 @@ export function NewTranscriptionForm() {
         <button
           onClick={submit}
           disabled={busy}
-          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-accent to-[#00c97e] py-4 text-base font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_12px_30px_-8px_rgba(0,226,142,0.5)] transition-all hover:scale-[1.02] hover:shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_16px_40px_-10px_rgba(0,226,142,0.65)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+          className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-[#00c482] to-[#00a068] py-4 text-base font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.2)_inset,0_10px_26px_-10px_rgba(0,196,130,0.38)] transition-all hover:scale-[1.01] hover:shadow-[0_1px_0_rgba(255,255,255,0.24)_inset,0_14px_32px_-12px_rgba(0,196,130,0.5)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
         >
           {busy ? (
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -302,13 +315,17 @@ function ModeTab({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-all duration-200 ${active
-          ? "bg-surface text-foreground shadow-md border border-[var(--overlay-1)]"
-          : "text-muted hover:text-foreground hover:bg-[var(--overlay-1)] border border-transparent"
-        }`}
+      aria-pressed={active}
+      className={
+        "relative flex flex-1 items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition-all duration-200 " +
+        (active
+          ? "border border-accent/40 bg-gradient-to-b from-accent/15 to-accent/5 text-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_6px_18px_-6px_rgba(0,226,142,0.35)]"
+          : "border border-transparent text-muted/80 hover:bg-[var(--overlay-1)] hover:text-foreground")
+      }
     >
-      {icon}
+      <span className={active ? "text-accent" : ""}>{icon}</span>
       {children}
     </button>
   );
