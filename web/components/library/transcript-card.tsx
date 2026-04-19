@@ -92,46 +92,6 @@ export function TranscriptCard({
 
   const inner = (
     <>
-      {/* Checkbox */}
-      <SelectCheckbox
-        checked={isSel}
-        bulkMode={bulkMode}
-        onChange={onToggle}
-        className="absolute left-4 top-4 z-10"
-      />
-
-      {/* Quick actions (non-bulk only) */}
-      {!bulkMode && (
-        <div className="absolute right-3 top-3 z-10 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); e.preventDefault(); onExport?.(t.id); }}
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
-            aria-label="Export"
-          >
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 2v8M5 7l3 3 3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              onEnterBulk();
-            }}
-            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
-            aria-label="More"
-          >
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
-              <circle cx="8" cy="3.5" r="1.25" />
-              <circle cx="8" cy="8" r="1.25" />
-              <circle cx="8" cy="12.5" r="1.25" />
-            </svg>
-          </button>
-        </div>
-      )}
-
       <div className="mt-4 flex items-start justify-between gap-3">
         <h3 className="line-clamp-2 pr-12 text-[15px] font-semibold leading-snug text-foreground/90 transition-colors group-hover:text-foreground">
           {t.title}
@@ -164,9 +124,46 @@ export function TranscriptCard({
     </>
   );
 
+  const checkbox = (
+    <SelectCheckbox
+      checked={isSel}
+      bulkMode={bulkMode}
+      onChange={onToggle}
+      className="absolute left-4 top-4 z-20"
+    />
+  );
+
+  const quickActions = !bulkMode ? (
+    <div className="absolute right-3 top-3 z-20 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+      <button
+        type="button"
+        onClick={() => onExport?.(t.id)}
+        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
+        aria-label="Export"
+      >
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 2v8M5 7l3 3 3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        onClick={onEnterBulk}
+        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
+        aria-label="More"
+      >
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
+          <circle cx="8" cy="3.5" r="1.25" />
+          <circle cx="8" cy="8" r="1.25" />
+          <circle cx="8" cy="12.5" r="1.25" />
+        </svg>
+      </button>
+    </div>
+  ) : null;
+
   if (bulkMode) {
     return (
       <li className={cardClass}>
+        {checkbox}
         <button
           type="button"
           className="block w-full text-left"
@@ -180,6 +177,8 @@ export function TranscriptCard({
 
   return (
     <li className={cardClass}>
+      {checkbox}
+      {quickActions}
       <Link href={`/t/${t.id}`} className="block">
         {inner}
       </Link>

@@ -87,13 +87,14 @@ export function TranscriptRow({
     background: rowBg,
   };
 
-  const cells = (
-    <>
-      {/* Checkbox */}
-      <div className="flex items-center">
-        <SelectCheckbox checked={isSel} bulkMode={bulkMode} onChange={onToggle} />
-      </div>
+  const checkboxCell = (
+    <div className="flex items-center">
+      <SelectCheckbox checked={isSel} bulkMode={bulkMode} onChange={onToggle} />
+    </div>
+  );
 
+  const linkCells = (
+    <>
       {/* Title + status */}
       <div className="flex min-w-0 items-center gap-2">
         <span className="truncate text-[13px] font-medium text-foreground/90">
@@ -121,26 +122,24 @@ export function TranscriptRow({
       <div className="text-[11px] text-[var(--muted-2)]">
         {formatRelative(t.createdAt)}
       </div>
-
-      {/* Quick action — More */}
-      <div className="flex items-center justify-center">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEnterBulk();
-          }}
-          aria-label="More"
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-muted/60 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
-        >
-          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
-            <circle cx="8" cy="3.5" r="1.25" />
-            <circle cx="8" cy="8" r="1.25" />
-            <circle cx="8" cy="12.5" r="1.25" />
-          </svg>
-        </button>
-      </div>
     </>
+  );
+
+  const moreCell = (
+    <div className="flex items-center justify-center">
+      <button
+        type="button"
+        onClick={onEnterBulk}
+        aria-label="More"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted/60 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
+      >
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
+          <circle cx="8" cy="3.5" r="1.25" />
+          <circle cx="8" cy="8" r="1.25" />
+          <circle cx="8" cy="12.5" r="1.25" />
+        </svg>
+      </button>
+    </div>
   );
 
   const sharedClass =
@@ -153,20 +152,24 @@ export function TranscriptRow({
         style={baseRowStyle}
         onClick={onToggle}
       >
-        {cells}
+        {checkboxCell}
+        {linkCells}
+        {moreCell}
       </div>
     );
   }
 
   return (
     <div className={sharedClass} style={baseRowStyle}>
+      {checkboxCell}
       <Link
         href={`/t/${t.id}`}
         className="contents"
         style={{ display: "contents" }}
       >
-        {cells}
+        {linkCells}
       </Link>
+      {moreCell}
     </div>
   );
 }
