@@ -132,7 +132,7 @@ export function ExportModal({
             <button
               onClick={download}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-accent to-[#00c97e] px-5 py-2 text-[13px] font-bold text-accent-foreground disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#00c482] to-[#00a068] px-5 py-2 text-[13px] font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.2)_inset,0_4px_14px_-8px_rgba(0,196,130,0.38)] transition-all hover:shadow-[0_1px_0_rgba(255,255,255,0.24)_inset,0_8px_20px_-10px_rgba(0,196,130,0.5)] disabled:opacity-60"
             >
               <Download className="h-3.5 w-3.5" />
               {busy ? "Preparing…" : `Download .${format}`}

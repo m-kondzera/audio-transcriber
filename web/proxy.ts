@@ -4,7 +4,7 @@ import { authConfig } from "@/auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-const APP_PREFIXES = ["/library", "/new", "/settings", "/t/"];
+const APP_PREFIXES = ["/library", "/settings", "/t/"];
 const AUTH_ROUTES = new Set(["/", "/login", "/signup"]);
 
 export default auth((req) => {

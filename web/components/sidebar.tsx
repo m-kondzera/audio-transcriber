@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Library, Plus, Settings, Mic } from "lucide-react";
+import { Library, Settings, Mic } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { NewFolderButton } from "./new-folder-button";
@@ -24,17 +24,7 @@ export async function Sidebar() {
         <span className="text-lg font-bold tracking-tight">Scribe</span>
       </div>
 
-      <div className="px-4 pb-4">
-        <Link
-          href="/new"
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-accent to-[#00c97e] px-3 py-2.5 text-sm font-semibold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.25)_inset,0_6px_16px_-6px_rgba(0,226,142,0.5)] transition-all hover:scale-[1.02] hover:shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_10px_24px_-8px_rgba(0,226,142,0.6)] active:scale-[0.98]"
-        >
-          <Plus className="h-4 w-4" />
-          New transcription
-        </Link>
-      </div>
-
-      <nav className="flex flex-1 flex-col gap-1 px-3 py-2 text-sm">
+      <nav className="mt-2 flex flex-1 flex-col gap-1 px-3 py-2 text-sm">
         <NavItem href="/library" icon={<Library className="h-4 w-4" />}>
           Library
         </NavItem>
@@ -47,12 +37,18 @@ export async function Sidebar() {
           <div className="px-3 py-2 text-xs text-muted">No folders yet</div>
         ) : (
           folders.map((f) => (
-            <NavItem key={f.id} href={`/library?folderId=${f.id}`}>
-              <span className="truncate">{f.name}</span>
-              <span className="ml-auto text-xs text-muted">
+            <Link
+              key={f.id}
+              href={`/library?folderId=${f.id}`}
+              className="group flex items-center gap-2 rounded-lg px-3 py-2.5 text-foreground/70 transition-all hover:bg-[var(--overlay-1)] hover:text-foreground hover:shadow-sm"
+            >
+              <span className="min-w-0 flex-1 truncate text-sm font-medium transition-transform duration-200 group-hover:translate-x-1">
+                {f.name}
+              </span>
+              <span className="flex h-6 min-w-7 shrink-0 items-center justify-center rounded-md border border-accent/20 bg-accent/10 px-1.5 font-mono text-[10px] font-bold text-accent">
                 {f._count.transcripts}
               </span>
-            </NavItem>
+            </Link>
           ))
         )}
       </nav>

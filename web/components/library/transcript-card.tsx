@@ -74,14 +74,12 @@ export function TranscriptCard({
   bulkMode,
   isSel,
   onToggle,
-  onEnterBulk,
   onExport,
 }: {
   t: LibraryTranscript;
   bulkMode: boolean;
   isSel: boolean;
   onToggle: () => void;
-  onEnterBulk: () => void;
   onExport?: (id: string) => void;
 }) {
   const cardClass =
@@ -143,18 +141,6 @@ export function TranscriptCard({
       >
         <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <path d="M8 2v8M5 7l3 3 3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        onClick={onEnterBulk}
-        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
-        aria-label="More"
-      >
-        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
-          <circle cx="8" cy="3.5" r="1.25" />
-          <circle cx="8" cy="8" r="1.25" />
-          <circle cx="8" cy="12.5" r="1.25" />
         </svg>
       </button>
     </div>

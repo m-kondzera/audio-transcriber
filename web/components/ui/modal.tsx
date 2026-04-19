@@ -136,7 +136,7 @@ export function ModalButton({
     ghost:
       "text-foreground/80 hover:bg-[var(--overlay-1)] hover:text-foreground border border-transparent",
     accent:
-      "bg-gradient-to-b from-accent to-[#00c97e] text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.3)_inset,0_6px_16px_-6px_rgba(0,226,142,0.5)] hover:shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_10px_22px_-8px_rgba(0,226,142,0.65)] hover:scale-[1.02]",
+      "bg-gradient-to-b from-[#00c482] to-[#00a068] text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.2)_inset,0_4px_14px_-8px_rgba(0,196,130,0.38)] hover:shadow-[0_1px_0_rgba(255,255,255,0.24)_inset,0_8px_20px_-10px_rgba(0,196,130,0.5)] hover:scale-[1.01]",
     danger:
       "bg-danger/90 text-white shadow-md hover:bg-danger hover:shadow-lg hover:shadow-danger/25",
   } as const;
