@@ -222,7 +222,7 @@ export function NewTranscriptionForm() {
           <select
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            className="w-full rounded-xl border border-[var(--overlay-2)] bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
+            className="w-full rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] px-3 py-1.5 text-[12px] outline-none transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
           >
             {ASR_MODELS.map((m) => (
               <option key={m.id} value={m.id}>
@@ -237,7 +237,7 @@ export function NewTranscriptionForm() {
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="w-full rounded-xl border border-[var(--overlay-2)] bg-surface px-4 py-3 text-sm outline-none shadow-sm transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
+            className="w-full rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] px-3 py-1.5 text-[12px] outline-none transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
           >
             {currentModel.languages.map((code) => (
               <option key={code} value={code}>

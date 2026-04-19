@@ -36,7 +36,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex h-16 items-center border-b border-border px-6">
+      <header className="flex h-16 items-center border-b border-[var(--overlay-1)] bg-background/60 backdrop-blur-xl px-6 sticky top-0 z-10">
         <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
       </header>
       <div className="flex-1 px-6 py-10">
@@ -150,7 +150,7 @@ export default async function SettingsPage() {
                     </Badge>
                   }
                 />
-                <div className="mt-2 rounded-lg border border-border bg-background p-4 text-xs leading-relaxed text-muted">
+                <div className="mt-2 rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] p-4 text-xs leading-relaxed text-muted">
                   Change via <code className="font-mono text-[11px]">LLM_MODEL</code>,{" "}
                   <code className="font-mono text-[11px]">LLM_BASE_URL</code>, and{" "}
                   <code className="font-mono text-[11px]">INSIGHTS_AUTO</code> in{" "}
@@ -167,9 +167,9 @@ export default async function SettingsPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-border bg-surface p-5">
-      <h2 className="mb-4 text-xs uppercase tracking-wide text-muted">{title}</h2>
-      <div className="flex flex-col gap-3">{children}</div>
+    <section className="glass-panel rounded-2xl border border-[var(--overlay-1)] p-5">
+      <h2 className="text-[13px] font-bold uppercase tracking-[0.15em] text-muted/80">{title}</h2>
+      <div className="mt-4 flex flex-col gap-3">{children}</div>
     </section>
   );
 }
