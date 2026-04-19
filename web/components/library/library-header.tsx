@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CheckSquare, LayoutGrid, Plus, Search, Square, Table } from "lucide-react";
+import { Select } from "@/components/ui/select";
 
 type View = "cards" | "table";
 type Sort = "recent" | "duration";
@@ -109,14 +110,15 @@ export function LibraryHeader({
         </div>
 
         {/* Sort */}
-        <select
+        <Select
           value={sort}
-          onChange={(e) => handleSortChange(e.target.value as Sort)}
-          className="rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] px-3 py-1.5 text-[12px] font-medium text-foreground outline-none"
-        >
-          <option value="recent">Most recent</option>
-          <option value="duration">Longest first</option>
-        </select>
+          onChange={(v) => handleSortChange(v as Sort)}
+          options={[
+            { value: "recent", label: "Most recent" },
+            { value: "duration", label: "Longest first" },
+          ]}
+          className="w-[140px]"
+        />
 
         {/* Bulk select toggle */}
         <button

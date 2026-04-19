@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UploadCloud, Link as LinkIcon, Loader2, Play } from "lucide-react";
 import { ASR_MODELS, DEFAULT_MODEL_ID, LANGUAGE_LABELS, getModel } from "@/lib/asr-catalog";
+import { Select } from "@/components/ui/select";
 
 type Mode = "upload" | "youtube";
 
@@ -219,32 +220,27 @@ export function NewTranscriptionForm() {
       <div className="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <label className="text-xs font-bold uppercase tracking-wider text-muted pl-1">AI Model</label>
-          <select
+          <Select
             value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className="w-full rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] px-3 py-1.5 text-[12px] outline-none transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
-          >
-            {ASR_MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label} — {m.description}
-              </option>
-            ))}
-          </select>
+            onChange={setModel}
+            options={ASR_MODELS.map((m) => ({
+              value: m.id,
+              label: m.label,
+              description: m.description,
+            }))}
+          />
         </div>
 
         <div className="flex flex-col gap-2">
           <label className="text-xs font-bold uppercase tracking-wider text-muted pl-1">Source Language</label>
-          <select
+          <Select
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            className="w-full rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] px-3 py-1.5 text-[12px] outline-none transition-all focus:border-accent/50 focus:ring-2 focus:ring-accent/20 appearance-none cursor-pointer"
-          >
-            {currentModel.languages.map((code) => (
-              <option key={code} value={code}>
-                {LANGUAGE_LABELS[code] ?? code}
-              </option>
-            ))}
-          </select>
+            onChange={setLanguage}
+            options={currentModel.languages.map((code) => ({
+              value: code,
+              label: LANGUAGE_LABELS[code] ?? code,
+            }))}
+          />
         </div>
 
         {currentModel.supportsTranslate || currentModel.supportsDiarization ? (
