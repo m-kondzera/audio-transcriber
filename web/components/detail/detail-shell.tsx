@@ -190,7 +190,17 @@ export function DetailShell({
       <ExportModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        transcript={{ id: transcript.id, title: transcript.title }}
+        mode={{
+          kind: "single",
+          transcript: {
+            id: transcript.id,
+            title: transcript.title,
+            segments: stream.segments,
+            chapters: stream.chapters,
+            highlights: stream.highlights,
+            summary: stream.bigSummary,
+          },
+        }}
       />
     </div>
   );
