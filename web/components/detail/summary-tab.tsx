@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
 import type { BigSummary, ActionsState } from "@/lib/big-summary";
@@ -32,6 +32,7 @@ export function SummaryTab({
 }) {
   const [sub, setSub] = useState<Sub>("overview");
   const [local, setLocal] = useState(actionsState);
+  const confirmedRef = useRef(actionsState);
 
   const words = useMemo(() => {
     let n = 0;
@@ -59,9 +60,14 @@ export function SummaryTab({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actionsState: next }),
-    }).catch(() => {
-      setLocal(actionsState);
-    });
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error("patch failed");
+        confirmedRef.current = next;
+      })
+      .catch(() => {
+        setLocal(confirmedRef.current);
+      });
   };
 
   if (state === "loading" && !summary) {
