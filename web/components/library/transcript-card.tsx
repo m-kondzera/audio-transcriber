@@ -75,12 +75,14 @@ export function TranscriptCard({
   isSel,
   onToggle,
   onEnterBulk,
+  onExport,
 }: {
   t: LibraryTranscript;
   bulkMode: boolean;
   isSel: boolean;
   onToggle: () => void;
   onEnterBulk: () => void;
+  onExport?: (id: string) => void;
 }) {
   const cardClass =
     "group relative rounded-2xl p-5 shadow-sm backdrop-blur-md transition-all duration-300 border " +
@@ -101,17 +103,16 @@ export function TranscriptCard({
       {/* Quick actions (non-bulk only) */}
       {!bulkMode && (
         <div className="absolute right-3 top-3 z-10 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          <a
-            href={`/api/transcriptions/${t.id}/export?format=txt`}
-            download
-            onClick={(e) => e.stopPropagation()}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); e.preventDefault(); onExport?.(t.id); }}
             className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
             aria-label="Export"
           >
             <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
               <path d="M8 2v8M5 7l3 3 3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" />
             </svg>
-          </a>
+          </button>
           <button
             type="button"
             onClick={(e) => {

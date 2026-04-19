@@ -19,14 +19,8 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@/components/ui/modal";
+import { ExportModal } from "@/components/detail/export-modal/export-modal";
 import type { LibraryTranscript } from "./transcript-card";
-
-const EXPORT_FORMATS = [
-  { f: "txt" as const, desc: "Plain text" },
-  { f: "srt" as const, desc: "SubRip subtitles" },
-  { f: "vtt" as const, desc: "Web VTT" },
-  { f: "json" as const, desc: "Structured data" },
-];
 
 /* ---------- inner: MoveMenu ---------- */
 
@@ -145,7 +139,8 @@ export function ActionBar({
   allSelected: boolean;
   folderNames: Record<string, string>;
 }) {
-  const [menu, setMenu] = useState<null | "export" | "move">(null);
+  const [menu, setMenu] = useState<null | "move">(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -175,19 +170,6 @@ export function ActionBar({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [menu]);
-
-  const downloadAll = (fmt: "txt" | "srt" | "vtt" | "json") => {
-    for (const t of items) {
-      const a = document.createElement("a");
-      a.href = `/api/transcriptions/${t.id}/export?format=${fmt}`;
-      a.rel = "noopener";
-      a.target = "_blank";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-    setMenu(null);
-  };
 
   const copyText = async () => {
     const joined = items
@@ -221,36 +203,6 @@ export function ActionBar({
         pointerEvents: visible ? "auto" : "none",
       }}
     >
-      {/* Export sub-menu */}
-      {menu === "export" ? (
-        <div
-          className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface shadow-[0_20px_50px_-10px_rgba(0,0,0,0.7)]"
-          style={{ minWidth: 280 }}
-        >
-          <div className="p-2">
-            <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted/70">
-              Export {count} {count === 1 ? "transcript" : "transcripts"}
-            </div>
-            {EXPORT_FORMATS.map((o) => (
-              <button
-                key={o.f}
-                type="button"
-                onClick={() => downloadAll(o.f)}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[var(--overlay-1)]"
-              >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] font-mono text-[10px] font-bold uppercase text-accent">
-                  .{o.f}
-                </span>
-                <span>
-                  <span className="block font-medium">{o.f.toUpperCase()}</span>
-                  <span className="block text-[11px] text-muted/70">{o.desc}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
       {/* Move sub-menu */}
       {menu === "move" ? (
         <MoveMenu
@@ -283,8 +235,7 @@ export function ActionBar({
         <span className="mx-1 h-8 w-px bg-border" />
 
         <BarBtn
-          active={menu === "export"}
-          onClick={() => setMenu(menu === "export" ? null : "export")}
+          onClick={() => setExportOpen(true)}
           icon={<Download className="h-3.5 w-3.5" />}
           label="Export"
         />
@@ -345,6 +296,13 @@ export function ActionBar({
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
+
+      {/* Export modal */}
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        mode={{ kind: "bundle", ids: items.map((i) => i.id) }}
+      />
 
       {/* Delete confirm modal */}
       <Modal

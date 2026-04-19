@@ -9,6 +9,7 @@ import { TableView } from "./table-view";
 import { ActionBar } from "./action-bar";
 import { useSelection } from "./use-selection";
 import type { LibraryTranscript } from "./transcript-card";
+import { ExportModal } from "@/components/detail/export-modal/export-modal";
 
 type View = "cards" | "table";
 type Sort = "recent" | "duration";
@@ -32,6 +33,7 @@ export function LibraryView({
   const [query, setQuery] = useState(q ?? "");
   const [bulkMode, setBulkMode] = useState(false);
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
+  const [exportOpenForId, setExportOpenForId] = useState<string | null>(null);
 
   // Hydrate from localStorage once on mount.
   useEffect(() => {
@@ -114,6 +116,7 @@ export function LibraryView({
             bulkMode={bulkMode}
             onToggle={sel.toggle}
             onEnterBulk={enterBulkAndSelect}
+            onExport={setExportOpenForId}
           />
         ) : (
           <TableView
@@ -134,6 +137,24 @@ export function LibraryView({
           onSelectAll={sel.selectAll}
           allSelected={sel.allSelected}
           folderNames={folderNames}
+        />
+      ) : null}
+
+      {exportOpenForId ? (
+        <ExportModal
+          open
+          onClose={() => setExportOpenForId(null)}
+          mode={{
+            kind: "single",
+            transcript: {
+              id: exportOpenForId,
+              title: sorted.find((t) => t.id === exportOpenForId)?.title ?? "",
+              segments: [],
+              chapters: [],
+              highlights: [],
+              summary: null,
+            },
+          }}
         />
       ) : null}
     </div>
