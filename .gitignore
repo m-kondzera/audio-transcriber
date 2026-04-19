@@ -35,5 +35,7 @@ Thumbs.db
 .playwright-mcp/
 /*.png
 
+# Git worktrees
+.worktrees/
 
 .vercel
