@@ -2,6 +2,7 @@ import { API_BASE_URL } from "@/lib/config";
 import { getCurrentUser } from "@/lib/auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { UserAvatar } from "@/components/auth/user-avatar";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -43,14 +44,7 @@ export default async function SettingsPage() {
         <div className="mx-auto flex max-w-2xl flex-col gap-6">
           <Section title="Profile">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-emerald-500 text-lg font-semibold text-white">
-                {user.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.image} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  initial
-                )}
-              </div>
+              <UserAvatar image={user.image} initial={initial} className="h-14 w-14 text-lg" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-foreground">
                   {user.name || "—"}
