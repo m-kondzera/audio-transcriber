@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scribe — Redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/lucide@0.453.0/dist/umd/lucide.js"></script>
+<style>
+  :root {
+    --bg: #0B0B0E;
+    --surface: #141418;
+    --surface-2: #1B1B21;
+    --border: #26262E;
+    --fg: #F4F4F5;
+    --muted: #8C8C96;
+    --accent: #7DD3A8;           /* soft mint */
+    --accent-strong: #5EBF90;    /* for interactive */
+    --accent-fg: #07120D;
+    --danger: #F07178;
+    --warm: #E8D4B8;
+    --lilac: #C7B8E8;
+  }
+  html.light {
+    --bg: #F5F1EA;               /* warm cream */
+    --surface: #FBF8F2;
+    --surface-2: #EFEAE0;
+    --border: #E0D9CB;
+    --fg: #1A1914;
+    --muted: #6B6658;
+    --accent: #3C9469;           /* deeper mint on light */
+    --accent-strong: #2E7A54;
+    --accent-fg: #FBF8F2;
+    --danger: #C44545;
+    --warm: #8F6A3E;
+    --lilac: #6A5A8A;
+  }
+  html, body { background: var(--bg); color: var(--fg); font-family: 'Geist', system-ui, -apple-system, sans-serif; }
+  body { font-feature-settings: "cv02","cv03","cv04","cv11","ss01"; -webkit-font-smoothing: antialiased; }
+  .font-serif { font-family: 'Instrument Serif', Georgia, serif; }
+  .font-mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+
+  /* semantic tailwind aliases via arbitrary values, but we'll use inline var(--x) */
+  .bg-bg { background: var(--bg); }
+  .bg-surface { background: var(--surface); }
+  .bg-surface-2 { background: var(--surface-2); }
+  .text-fg { color: var(--fg); }
+  .text-muted { color: var(--muted); }
+  .text-accent { color: var(--accent); }
+  .bg-accent { background: var(--accent); }
+  .border-border { border-color: var(--border); }
+  .ring-accent { --tw-ring-color: var(--accent); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 12%, transparent); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--fg) 22%, transparent); }
+  ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--fg); }
+
+  .waveform-bar { fill: color-mix(in srgb, var(--accent) 85%, transparent); }
+  .waveform-bar.past { fill: var(--accent); }
+  .waveform-bar.future { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+  /* keyboard shortcut chip */
+  .kbd {
+    font-family: 'Geist Mono', monospace; font-size: 10px;
+    padding: 2px 5px; border: 1px solid var(--border);
+    border-radius: 4px; background: var(--surface-2); color: var(--muted);
+  }
+
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .animate-in { animation: fadein .22s ease-out both; }
+
+  @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .modal-in { animation: modalIn .28s cubic-bezier(.2,.8,.2,1) both; }
+
+  @keyframes pulseDot { 0%,100% { opacity: .4; } 50% { opacity: 1; } }
+  .pulse-dot { animation: pulseDot 1.4s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="src/data.jsx"></script>
+<script type="text/babel" src="src/icons.jsx"></script>
+<script type="text/babel" src="src/shell.jsx"></script>
+<script type="text/babel" src="src/library.jsx"></script>
+<script type="text/babel" src="src/new-modal.jsx"></script>
+<script type="text/babel" src="src/player.jsx"></script>
+<script type="text/babel" src="src/summary.jsx"></script>
+<script type="text/babel" src="src/transcript.jsx"></script>
+<script type="text/babel" src="src/detail.jsx"></script>
+<script type="text/babel" src="src/tweaks.jsx"></script>
+<script type="text/babel" src="src/settings.jsx"></script>
+<script type="text/babel" src="src/app.jsx"></script>
+</body>
+</html>
