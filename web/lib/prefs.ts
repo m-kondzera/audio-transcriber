@@ -36,6 +36,15 @@ export const PreferencesPartialSchema = PreferencesSchema.partial().omit({
 });
 export type PreferencesPartial = z.infer<typeof PreferencesPartialSchema>;
 
+export class PreferencesParseError extends Error {
+  readonly issues: z.ZodIssue[];
+  constructor(issues: z.ZodIssue[]) {
+    super("Stored preferences failed schema validation");
+    this.name = "PreferencesParseError";
+    this.issues = issues;
+  }
+}
+
 export async function getPreferences(userId: string): Promise<Preferences> {
   const row = await prisma.user.findUnique({
     where: { id: userId },
@@ -43,14 +52,30 @@ export async function getPreferences(userId: string): Promise<Preferences> {
   });
   if (!row?.preferences) return DEFAULT_PREFERENCES;
   const parsed = PreferencesSchema.safeParse(row.preferences);
-  return parsed.success ? parsed.data : DEFAULT_PREFERENCES;
+  if (!parsed.success) {
+    console.error("[prefs] stored preferences failed schema validation", {
+      userId,
+      issues: parsed.error.issues,
+    });
+    throw new PreferencesParseError(parsed.error.issues);
+  }
+  return parsed.data;
 }
 
 export async function setPreferences(
   userId: string,
   patch: PreferencesPartial,
 ): Promise<Preferences> {
-  const current = await getPreferences(userId);
+  let current: Preferences;
+  try {
+    current = await getPreferences(userId);
+  } catch (e) {
+    if (e instanceof PreferencesParseError) {
+      current = DEFAULT_PREFERENCES;
+    } else {
+      throw e;
+    }
+  }
   const next: Preferences = { ...current, ...patch, schemaVersion: 1 };
   PreferencesSchema.parse(next);
   await prisma.user.update({
