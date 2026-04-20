@@ -48,18 +48,30 @@ export function PreferencesProvider({
   }, []);
 
   // React to OS theme changes when theme === "system".
+  // Applies DOM mutations directly instead of indirecting through setState so that
+  // React's Object.is bail-out on unchanged primitive deps doesn't suppress the update.
   useEffect(() => {
     if (prefs.theme !== "system" || typeof window === "undefined") return;
     const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const handler = () => setPrefs((p) => ({ ...p })); // re-run effect above
+    const handler = (e: MediaQueryListEvent) => {
+      const isLight = e.matches;
+      const root = document.documentElement;
+      root.classList.toggle("light", isLight);
+      applyAccent(prefs.accent, isLight);
+    };
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
-  }, [prefs.theme]);
+  }, [prefs.theme, prefs.accent]);
 
   const patch = useCallback(async (p: PreferencesPartial) => {
-    // Optimistic local apply (instant feedback).
-    const optimistic: Preferences = { ...prefs, ...p };
-    setPrefs(optimistic);
+    // Capture pre-change state via functional updater so rapid-fire calls
+    // don't race on a stale closed-over `prefs`, and so failure reverts to
+    // the actual pre-call state rather than a potentially stale snapshot.
+    let before: Preferences | null = null;
+    setPrefs((prev) => {
+      before = prev;
+      return { ...prev, ...p };
+    });
 
     try {
       const res = await fetch("/api/preferences", {
@@ -75,11 +87,11 @@ export function PreferencesProvider({
         new BroadcastChannel("scribe-prefs").postMessage(data.preferences);
       } catch {}
     } catch (e) {
-      // Revert on failure.
-      setPrefs(prefs);
+      // Revert to the state captured before this patch was applied.
+      if (before) setPrefs(before);
       throw e;
     }
-  }, [prefs]);
+  }, []);
 
   return (
     <PreferencesContext.Provider value={{ prefs, patch }}>
