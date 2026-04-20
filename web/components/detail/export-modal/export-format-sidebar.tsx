@@ -33,8 +33,8 @@ export function ExportFormatSidebar({
             className={[
               "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors",
               active
-                ? "bg-accent/15 text-foreground"
-                : "text-muted hover:bg-[var(--overlay-1)] hover:text-foreground",
+                ? "bg-accent/15 text-fg"
+                : "text-muted hover:bg-surface-2 hover:text-fg",
             ].join(" ")}
           >
             <span
@@ -42,7 +42,7 @@ export function ExportFormatSidebar({
                 "shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold",
                 active
                   ? "bg-accent/20 text-accent"
-                  : "bg-[var(--overlay-2)] text-muted",
+                  : "bg-surface-2 text-muted",
               ].join(" ")}
             >
               {ext}

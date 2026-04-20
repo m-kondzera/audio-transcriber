@@ -13,9 +13,9 @@ function DocxPdfSchematic({ format, title, summary }: {
   summary: BigSummary | null;
 }) {
   return (
-    <div className="rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] p-4 font-mono text-[11px] text-muted/70">
-      <div className="mb-3 border-b border-[var(--overlay-2)] pb-3">
-        <div className="mb-1 text-[13px] font-bold text-foreground/80">{title || "Transcript"}</div>
+    <div className="rounded-lg border border-border bg-surface-2 p-4 font-mono text-[11px] text-muted/70">
+      <div className="mb-3 border-b border-border pb-3">
+        <div className="mb-1 text-[13px] font-bold text-fg/80">{title || "Transcript"}</div>
         <div className="text-[10px]">
           {format === "docx" ? "Microsoft Word Document (.docx)" : "Print-ready PDF report (.pdf)"}
         </div>
@@ -23,7 +23,7 @@ function DocxPdfSchematic({ format, title, summary }: {
       {summary ? (
         <div className="mb-3">
           <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted/50">TL;DR</div>
-          <div className="line-clamp-2 text-[11px] text-foreground/60">{summary.tldr}</div>
+          <div className="line-clamp-2 text-[11px] text-fg/60">{summary.tldr}</div>
         </div>
       ) : null}
       <div>
@@ -76,7 +76,7 @@ export function ExportPreview({
 
   if (segments.length === 0) {
     return (
-      <div className="rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] p-4 text-center text-xs text-muted/60">
+      <div className="rounded-lg border border-border bg-surface-2 p-4 text-center text-xs text-muted/60">
         No transcript segments — preview unavailable
       </div>
     );
@@ -93,7 +93,7 @@ export function ExportPreview({
       <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted/60">
         Preview
       </p>
-      <pre className="max-h-52 overflow-y-auto rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] p-3 font-mono text-[11px] leading-relaxed text-foreground/70 whitespace-pre-wrap break-words">
+      <pre className="max-h-52 overflow-y-auto rounded-lg border border-border bg-surface-2 p-3 font-mono text-[11px] leading-relaxed text-fg/70 whitespace-pre-wrap break-words">
         {previewText ?? "No preview available"}
       </pre>
     </div>
