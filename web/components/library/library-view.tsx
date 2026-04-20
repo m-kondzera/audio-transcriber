@@ -145,7 +145,6 @@ export function LibraryView({
         bulkMode={bulkMode}
         onBulkToggle={toggleBulk}
         onNew={() => setNewOpen(true)}
-        folderIdHidden={folderId}
       />
 
       <section className="flex-1 p-6 pb-32 lg:p-8">
