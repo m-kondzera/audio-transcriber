@@ -97,26 +97,66 @@ function BarBtn({
   label,
   danger,
   active,
+  primary,
   onClick,
 }: {
   icon: React.ReactNode;
   label: string;
   danger?: boolean;
   active?: boolean;
+  primary?: boolean;
   onClick?: () => void;
 }) {
+  const baseClass =
+    "h-8 flex items-center gap-1.5 rounded-lg text-[12px] font-medium px-2.5 transition-colors";
+
+  if (primary) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={baseClass}
+        style={{
+          background: "var(--accent)",
+          color: "var(--accent-fg)",
+          boxShadow:
+            "0 1px 0 color-mix(in srgb, white 30%, transparent) inset, 0 6px 14px -6px color-mix(in srgb, var(--accent) 55%, transparent)",
+        }}
+      >
+        {icon}
+        <span className="hidden md:inline">{label}</span>
+      </button>
+    );
+  }
+
+  if (danger) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={baseClass + " hover:bg-[var(--surface-2)]"}
+        style={{
+          background: "var(--surface-2)",
+          border: "1px solid var(--border)",
+          color: "var(--danger, #ef4444)",
+        }}
+      >
+        {icon}
+        <span className="hidden md:inline">{label}</span>
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={onClick}
-      className={
-        "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-medium transition " +
-        (danger
-          ? "text-danger hover:bg-danger/10"
-          : active
-            ? "bg-accent/10 text-accent"
-            : "text-foreground hover:bg-[var(--overlay-1)]")
-      }
+      className={baseClass + " hover:bg-[var(--surface-2)]"}
+      style={{
+        background: active ? "var(--accent)" : "var(--surface-2)",
+        border: "1px solid var(--border)",
+        color: active ? "var(--accent-fg)" : "var(--fg)",
+      }}
     >
       {icon}
       <span className="hidden md:inline">{label}</span>
@@ -176,6 +216,13 @@ export function ActionBar({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [menu]);
+
+  // Esc clears selection
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClear(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClear]);
 
   const copyText = async () => {
     const joined = items
@@ -260,9 +307,16 @@ export function ActionBar({
       ) : null}
 
       {/* Main bar */}
-      <div className="flex items-center gap-1 rounded-2xl border border-border bg-surface p-2 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.8)]">
+      <div
+        className="flex items-center gap-2 px-3 py-2 rounded-xl modal-in"
+        style={{
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
+          boxShadow: "0 20px 60px -10px rgba(0,0,0,0.5)",
+        }}
+      >
         {/* Summary */}
-        <div className="flex items-center gap-3 pl-3 pr-4 py-1">
+        <div className="flex items-center gap-3 pr-2 py-1">
           <div className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-accent px-2 text-[13px] font-bold text-accent-foreground">
             {count}
           </div>
@@ -279,6 +333,7 @@ export function ActionBar({
         <span className="mx-1 h-8 w-px bg-border" />
 
         <BarBtn
+          primary
           onClick={onExport}
           icon={<Download className="h-3.5 w-3.5" />}
           label="Export"
@@ -328,14 +383,16 @@ export function ActionBar({
         <button
           type="button"
           onClick={allSelected ? onClear : onSelectAll}
-          className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-muted transition hover:bg-[var(--overlay-1)] hover:text-foreground"
+          className="h-8 flex items-center rounded-lg px-2.5 text-[11px] font-medium transition-colors hover:bg-[var(--surface-2)]"
+          style={{ color: "var(--fg)" }}
         >
           {allSelected ? "Deselect all" : "Select all"}
         </button>
         <button
           type="button"
           onClick={onClear}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition hover:bg-[var(--overlay-1)] hover:text-foreground"
+          className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-2)]"
+          style={{ color: "var(--fg)" }}
           aria-label="Clear selection"
         >
           <X className="h-3.5 w-3.5" />
