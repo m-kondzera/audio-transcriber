@@ -1,7 +1,8 @@
+// web/components/library/library-toolbar.tsx
 "use client";
 
-import { CheckSquare, LayoutGrid, Plus, Search, Square, Table } from "lucide-react";
-import { Select } from "@/components/ui/select";
+import { ArrowUpDown, CheckSquare, ChevronDown, LayoutGrid, Plus, Search, Table2 } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 type View = "cards" | "table";
 type Sort = "recent" | "duration";
@@ -16,126 +17,164 @@ export function LibraryToolbar({
   bulkMode,
   onBulkToggle,
   onNew,
-  folderIdHidden,
 }: {
   query: string;
   onQueryChange: (v: string) => void;
   view: View;
   onViewChange: (v: View) => void;
   sort: Sort;
-  onSortChange: (v: Sort) => void;
+  onSortChange: (s: Sort) => void;
   bulkMode: boolean;
   onBulkToggle: () => void;
   onNew: () => void;
-  folderIdHidden?: string;
 }) {
-  function handleViewChange(v: View) {
-    if (typeof window !== "undefined") localStorage.setItem("scribe.view", v);
-    onViewChange(v);
-  }
-  function handleSortChange(v: Sort) {
-    if (typeof window !== "undefined") localStorage.setItem("scribe.sort", v);
-    onSortChange(v);
-  }
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Cmd/Ctrl+K focuses the search input.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <div className="sticky top-16 z-20 flex flex-wrap items-center gap-2 border-b border-[var(--overlay-1)] bg-background/60 px-6 py-3 backdrop-blur-xl">
-      {/* Left: Select toggle */}
+    <div className="px-8 pb-4 flex items-center gap-2">
       <button
         type="button"
         onClick={onBulkToggle}
-        className={
-          "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition " +
-          (bulkMode
-            ? "border-accent/35 bg-accent/10 text-accent ring-1 ring-accent/30"
-            : "border-[var(--overlay-2)] bg-[var(--overlay-1)] text-foreground hover:border-foreground/20")
-        }
+        className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors"
+        style={{
+          background: bulkMode ? "var(--surface-2)" : "var(--surface)",
+          border: "1px solid var(--border)",
+          color: "var(--fg)",
+        }}
       >
-        {bulkMode ? (
-          <CheckSquare className="h-3.5 w-3.5" />
-        ) : (
-          <Square className="h-3.5 w-3.5" />
-        )}
+        <CheckSquare size={13} style={{ color: "var(--muted)" }} />
         Select
       </button>
 
-      {/* View switcher */}
-      <div className="flex items-center gap-0.5 rounded-lg border border-[var(--overlay-2)] bg-[var(--overlay-1)] p-0.5">
-        {(
-          [
-            { v: "table", icon: Table, label: "Table" },
-            { v: "cards", icon: LayoutGrid, label: "Cards" },
-          ] as const
-        ).map((o) => {
-          const Ico = o.icon;
-          const active = view === o.v;
-          return (
-            <button
-              key={o.v}
-              type="button"
-              onClick={() => handleViewChange(o.v)}
-              aria-label={o.label}
-              className={
-                "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium transition " +
-                (active
-                  ? "bg-surface text-foreground"
-                  : "text-muted hover:text-foreground")
-              }
-              style={
-                active
-                  ? { boxShadow: "0 1px 0 rgba(255,255,255,0.05) inset, 0 2px 8px rgba(0,0,0,0.3)" }
-                  : undefined
-              }
-            >
-              <Ico className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">{o.label}</span>
-            </button>
-          );
-        })}
+      <div
+        className="flex p-0.5 rounded-lg"
+        style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+      >
+        <Seg active={view === "table"} onClick={() => onViewChange("table")} icon={<Table2 size={13} />} label="Table" />
+        <Seg active={view === "cards"} onClick={() => onViewChange("cards")} icon={<LayoutGrid size={13} />} label="Cards" />
       </div>
 
-      {/* Sort */}
-      <Select
-        value={sort}
-        onChange={(v) => handleSortChange(v as Sort)}
-        options={[
-          { value: "recent", label: "Most recent" },
-          { value: "duration", label: "Longest first" },
-        ]}
-        className="w-[140px]"
-      />
+      <SortButton sort={sort} onSortChange={onSortChange} />
 
-      {/* Search (grows) */}
-      <form action="/library" className="group relative order-10 w-full flex-1 sm:order-none sm:w-auto sm:min-w-[220px]">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted transition-colors group-focus-within:text-accent" />
-        <input
-          type="search"
-          name="q"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Search transcripts, text, speakers…"
-          className="w-full rounded-full border border-[var(--overlay-2)] bg-[var(--overlay-3)] py-2 pl-10 pr-14 text-sm shadow-inner outline-none transition-all placeholder:text-muted focus:border-accent/50 focus:bg-surface focus:ring-2 focus:ring-accent/20"
-        />
-        {folderIdHidden ? (
-          <input type="hidden" name="folderId" value={folderIdHidden} />
-        ) : null}
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-[var(--overlay-1)] px-1.5 py-px font-mono text-[10.5px] text-muted">
-          ⌘ K
-        </span>
-      </form>
+      <div className="ml-auto flex items-center gap-2">
+        <div
+          className="flex items-center gap-2 px-3 h-9 rounded-lg transition-all focus-within:ring-2"
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            width: 300,
+            ["--tw-ring-color" as string]: "color-mix(in srgb, var(--accent) 35%, transparent)",
+          } as React.CSSProperties}
+        >
+          <Search size={13} style={{ color: "var(--muted)" }} />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            placeholder="Search transcripts…"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[12.5px]"
+            style={{ color: "var(--fg)" }}
+          />
+          <span className="kbd">⌘K</span>
+        </div>
 
-      {/* New (right) */}
-      <button
-        type="button"
-        onClick={onNew}
-        className="group ml-auto inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-[#00c482] to-[#00a068] px-5 py-2 text-sm font-bold text-accent-foreground shadow-[0_1px_0_rgba(255,255,255,0.2)_inset,0_6px_16px_-8px_rgba(0,196,130,0.38)] transition-all hover:scale-[1.02] hover:shadow-[0_1px_0_rgba(255,255,255,0.24)_inset,0_10px_22px_-10px_rgba(0,196,130,0.5)] active:scale-[0.97]"
-      >
-        <Plus className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
-        <span>New</span>
-        <span className="ml-1 hidden rounded border border-white/20 bg-black/10 px-1 py-px font-mono text-[10px] font-normal opacity-80 sm:inline">
-          N
-        </span>
-      </button>
+        <NewButton onClick={onNew} />
+      </div>
     </div>
+  );
+}
+
+function Seg({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium transition-all"
+      style={{
+        background: active ? "var(--surface-2)" : "transparent",
+        color: active ? "var(--fg)" : "var(--muted)",
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function SortButton({
+  sort,
+  onSortChange,
+}: {
+  sort: Sort;
+  onSortChange: (s: Sort) => void;
+}) {
+  const label = sort === "recent" ? "Most recent" : "Longest";
+  const next: Sort = sort === "recent" ? "duration" : "recent";
+  return (
+    <button
+      type="button"
+      onClick={() => onSortChange(next)}
+      className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors"
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        color: "var(--fg)",
+      }}
+    >
+      <ArrowUpDown size={13} style={{ color: "var(--muted)" }} />
+      {label}
+      <ChevronDown size={13} style={{ color: "var(--muted)" }} />
+    </button>
+  );
+}
+
+function NewButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] font-semibold transition-all hover:-translate-y-[1px]"
+      style={{
+        background: "var(--accent)",
+        color: "var(--accent-fg)",
+        boxShadow:
+          "0 1px 0 color-mix(in srgb, white 30%, transparent) inset, 0 6px 16px -6px color-mix(in srgb, var(--accent) 50%, transparent)",
+      }}
+    >
+      <Plus size={14} strokeWidth={2.4} />
+      New
+      <span
+        className="kbd"
+        style={{
+          background: "color-mix(in srgb, black 25%, transparent)",
+          color: "var(--accent-fg)",
+          borderColor: "color-mix(in srgb, black 15%, transparent)",
+        }}
+      >
+        N
+      </span>
+    </button>
   );
 }
