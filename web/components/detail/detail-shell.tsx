@@ -10,7 +10,7 @@ import { TabRail } from "./tab-rail";
 import { TranscriptTab } from "./transcript-tab";
 import { ChaptersTab } from "./chapters-tab";
 import { HighlightsTab } from "./highlights-tab";
-import { SummaryTab } from "./summary-tab";
+import { SummaryTab } from "./summary/tab";
 import { ExportModal } from "./export-modal/export-modal";
 
 const VALID_SPEEDS = [0.75, 1, 1.25, 1.5];
@@ -135,7 +135,6 @@ export function DetailShell({
       <section className="flex-1 px-6 py-8 pb-24">
         {state.activeTab === "summary" ? (
           <SummaryTab
-            transcriptId={transcript.id}
             summary={stream.bigSummary}
             actionsState={stream.actionsState}
             state={stream.bigSummaryState}
@@ -146,6 +145,7 @@ export function DetailShell({
             durationSec={transcript.durationSec}
             onJump={onJumpToTranscript}
             onRegenerate={() => stream.regenerate("big_summary")}
+            onToggleAction={stream.toggleAction}
           />
         ) : state.activeTab === "transcript" ? (
           isReady ? (

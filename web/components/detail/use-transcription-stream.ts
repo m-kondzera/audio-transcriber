@@ -84,6 +84,7 @@ export function useTranscriptionStream({
   retry: () => void;
   regenerate: (kind: InsightKind) => Promise<void>;
   saveSegment: (index: number, nextText: string) => Promise<void>;
+  toggleAction: (index: number, next: boolean) => Promise<void>;
 } {
   const router = useRouter();
 
@@ -93,7 +94,7 @@ export function useTranscriptionStream({
   const [segments, setSegments] = useState<Segment[]>(initial.segments);
   const [error, setError] = useState<string | null>(initial.error);
   const [bigSummary, setBigSummary] = useState<BigSummary | null>(initial.bigSummary);
-  const [actionsState] = useState<ActionsState>(initial.actionsState);
+  const [actionsState, setActionsState] = useState<ActionsState>(initial.actionsState);
   const [chapters, setChapters] = useState<Chapter[]>(initial.chapters);
   const [highlights, setHighlights] = useState<Highlight[]>(initial.highlights);
   const [bigSummaryState, setBigSummaryState] = useState<"idle" | "loading" | "error">(
@@ -271,6 +272,26 @@ export function useTranscriptionStream({
     [id, segments],
   );
 
+  const toggleAction = useCallback(
+    async (index: number, next: boolean) => {
+      const key = String(index);
+      const prev = actionsState;
+      const nextState = { ...prev, [key]: next };
+      setActionsState(nextState);
+      try {
+        const res = await fetch(`/api/transcriptions/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actionsState: nextState }),
+        });
+        if (!res.ok) throw new Error("patch failed");
+      } catch {
+        setActionsState(prev);
+      }
+    },
+    [actionsState, id],
+  );
+
   const regenerate = useCallback(
     async (kind: InsightKind) => {
       const setter =
@@ -347,5 +368,6 @@ export function useTranscriptionStream({
     retry,
     regenerate,
     saveSegment,
+    toggleAction,
   };
 }
