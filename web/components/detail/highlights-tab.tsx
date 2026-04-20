@@ -1,7 +1,7 @@
 "use client";
 
 import { type JSX } from "react";
-import { Loader2, Play, RefreshCcw } from "lucide-react";
+import { Loader2, Play, RefreshCcw, Star } from "lucide-react";
 import type { Highlight } from "@/lib/insights";
 import { formatDuration } from "@/lib/format";
 
@@ -55,14 +55,23 @@ export function HighlightsTab({
 
       {/* Empty state */}
       {state !== "loading" && state !== "error" && highlights.length === 0 && (
-        <div className="flex flex-col items-center gap-3 py-12 text-center">
-          <p className="text-sm text-[var(--muted)]">No highlights yet.</p>
-          <button
-            onClick={onRegenerate}
-            className="rounded-lg bg-[var(--accent)]/10 px-4 py-2 text-sm font-medium text-[var(--accent)] hover:bg-[var(--accent)]/20"
+        <div className="flex flex-col items-center justify-center py-24 text-center">
+          <div
+            className="h-14 w-14 rounded-2xl flex items-center justify-center mb-4"
+            style={{
+              background: "var(--surface)",
+              border: "1px dashed var(--border)",
+              color: "var(--muted)",
+            }}
           >
-            Generate highlights
-          </button>
+            <Star size={20} />
+          </div>
+          <div className="font-serif text-[22px]" style={{ color: "var(--fg)" }}>
+            No highlights yet
+          </div>
+          <div className="mt-1 text-[13px]" style={{ color: "var(--muted)" }}>
+            Click <span style={{ color: "var(--accent)" }}>Regenerate</span> to let the summarizer pick standout quotes.
+          </div>
         </div>
       )}
 
