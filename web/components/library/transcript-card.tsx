@@ -1,175 +1,121 @@
+// web/components/library/transcript-card.tsx
+"use client";
+
 import Link from "next/link";
-import { formatDuration, formatRelative } from "@/lib/format";
+import { Play } from "lucide-react";
 import { StatusBadge } from "./status-badge";
 import { MiniWaveform, seedFromId } from "./mini-waveform";
+import { formatDuration } from "@/lib/format";
 
 export type LibraryTranscript = {
   id: string;
   title: string;
-  text: string | null;
+  text?: string | null;
   status: string;
-  progress: number;
+  progress?: number;
   language: string | null;
   durationSec: number | null;
   folderId: string | null;
-  createdAt: Date | string;
+  createdAt: string | Date;
 };
 
-function SelectCheckbox({
-  checked,
-  bulkMode,
-  onChange,
-  className,
-}: {
-  checked: boolean;
-  bulkMode: boolean;
-  onChange: () => void;
-  className?: string;
-}) {
-  const visible = bulkMode || checked;
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        onChange();
-      }}
-      aria-label={checked ? "Deselect" : "Select"}
-      className={
-        "transition-opacity " +
-        (visible ? "opacity-100" : "opacity-0 group-hover:opacity-100") +
-        " " +
-        (className ?? "")
-      }
-    >
-      <span
-        className={
-          "flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] transition-all " +
-          (checked
-            ? "border-accent bg-accent text-accent-foreground"
-            : "border-[var(--overlay-2)] bg-[var(--overlay-1)]")
-        }
-      >
-        {checked ? (
-          <svg
-            viewBox="0 0 20 20"
-            className="h-3 w-3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="4 10 8 14 16 6" />
-          </svg>
-        ) : null}
-      </span>
-    </button>
-  );
-}
-
 export function TranscriptCard({
-  t,
+  item,
   bulkMode,
-  isSel,
+  selected,
   onToggle,
-  onExport,
 }: {
-  t: LibraryTranscript;
+  item: LibraryTranscript;
   bulkMode: boolean;
-  isSel: boolean;
-  onToggle: () => void;
-  onExport?: (id: string) => void;
+  selected: boolean;
+  onToggle: (id: string) => void;
 }) {
-  const cardClass =
-    "group relative rounded-2xl p-5 shadow-sm backdrop-blur-md transition-all duration-300 border " +
-    (isSel
-      ? "border-accent/45 bg-accent/5 shadow-accent/20"
-      : "border-[var(--overlay-1)] bg-surface/40 hover:-translate-y-1 hover:border-accent/30 hover:bg-surface hover:shadow-xl hover:shadow-accent/10");
+  const seed = seedFromId(item.id);
+  const dur = item.durationSec ? formatDuration(item.durationSec) : "—";
+  const words = item.text ? item.text.trim().split(/\s+/).length : 0;
+  const langTag = (item.language || "—").toUpperCase();
 
-  const inner = (
-    <>
-      <div className="mt-4 flex items-start justify-between gap-3">
-        <h3 className="line-clamp-2 pr-12 text-[15px] font-semibold leading-snug text-foreground/90 transition-colors group-hover:text-foreground">
-          {t.title}
-        </h3>
-        <StatusBadge status={t.status} />
+  return (
+    <Link
+      href={`/t/${item.id}`}
+      onClick={(e) => {
+        if (bulkMode) { e.preventDefault(); onToggle(item.id); }
+      }}
+      className="group text-left rounded-xl transition-all hover:-translate-y-0.5 hover:shadow-lg overflow-hidden flex flex-col"
+      style={{
+        background: "var(--surface)",
+        border: selected
+          ? "1px solid color-mix(in srgb, var(--accent) 55%, transparent)"
+          : "1px solid var(--border)",
+      }}
+    >
+      <div
+        className="relative flex items-center justify-center"
+        style={{
+          height: 96,
+          background: "color-mix(in srgb, var(--accent) 5%, var(--surface-2))",
+          borderBottom: "1px solid var(--border)",
+        }}
+      >
+        <div className="absolute inset-0 flex items-center px-5">
+          <MiniWaveform seed={seed} height={56} bars={64} fillMode />
+        </div>
+        <div
+          className="absolute left-4 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full flex items-center justify-center transition-transform group-hover:scale-110"
+          style={{
+            background: "var(--accent)",
+            color: "var(--accent-fg)",
+            boxShadow:
+              "0 4px 12px -2px color-mix(in srgb, var(--accent) 50%, transparent)",
+          }}
+        >
+          <Play size={12} strokeWidth={2.5} style={{ marginLeft: 1 }} />
+        </div>
+        <div
+          className="absolute right-3 bottom-3 font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded"
+          style={{
+            background: "color-mix(in srgb, var(--bg) 70%, transparent)",
+            color: "var(--fg)",
+            backdropFilter: "blur(4px)",
+          }}
+        >
+          {dur}
+        </div>
+        {bulkMode ? (
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(item.id)}
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-2 right-2 accent-[var(--accent)]"
+            aria-label={`Select ${item.title}`}
+          />
+        ) : null}
       </div>
 
-      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted transition-colors group-hover:text-muted/80">
-        {t.text || (t.status === "processing" ? "Transcribing your audio…" : "—")}
-      </p>
-
-      {/* Waveform strip */}
-      <div
-        className="mt-4 -mx-1 px-1"
-        style={{ opacity: t.status === "done" ? 0.9 : 0.4 }}
-      >
-        <div style={{ width: "100%", height: 26 }}>
-          <MiniWaveform seed={seedFromId(t.id)} width={48} height={26} fillMode />
+      <div className="p-4 flex flex-col gap-2 flex-1">
+        <div className="flex items-center gap-2">
+          <StatusBadge status={item.status} />
+          <span
+            className="ml-auto text-[10.5px] font-mono"
+            style={{ color: "var(--muted)" }}
+          >
+            {langTag}
+          </span>
+        </div>
+        <div
+          className="font-medium text-[14px] truncate"
+          style={{ color: "var(--fg)" }}
+        >
+          {item.title}
+        </div>
+        <div
+          className="mt-auto flex items-center gap-2 text-[11px]"
+          style={{ color: "var(--muted)" }}
+        >
+          <span>{words.toLocaleString()} words</span>
         </div>
       </div>
-
-      {/* Chips row */}
-      <div className="mt-4 flex items-center gap-2 text-[11px] text-muted/70">
-        <span className="flex items-center gap-1 rounded-md bg-[var(--overlay-1)] px-2 py-1 font-medium">
-          {t.language?.toUpperCase() ?? "—"}
-        </span>
-        <span className="flex items-center gap-1 rounded-md bg-[var(--overlay-1)] px-2 py-1 font-mono">
-          {formatDuration(t.durationSec)}
-        </span>
-        <span className="ml-auto font-medium">{formatRelative(t.createdAt)}</span>
-      </div>
-    </>
-  );
-
-  const checkbox = (
-    <SelectCheckbox
-      checked={isSel}
-      bulkMode={bulkMode}
-      onChange={onToggle}
-      className="absolute left-4 top-4 z-20"
-    />
-  );
-
-  const quickActions = !bulkMode ? (
-    <div className="absolute right-3 top-3 z-20 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-      <button
-        type="button"
-        onClick={() => onExport?.(t.id)}
-        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--overlay-1)] text-muted/70 transition-colors hover:bg-[var(--overlay-2)] hover:text-foreground"
-        aria-label="Export"
-      >
-        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 2v8M5 7l3 3 3-3M2 12v1a1 1 0 001 1h10a1 1 0 001-1v-1" />
-        </svg>
-      </button>
-    </div>
-  ) : null;
-
-  if (bulkMode) {
-    return (
-      <li className={cardClass}>
-        {checkbox}
-        <button
-          type="button"
-          className="block w-full text-left"
-          onClick={onToggle}
-        >
-          {inner}
-        </button>
-      </li>
-    );
-  }
-
-  return (
-    <li className={cardClass}>
-      {checkbox}
-      {quickActions}
-      <Link href={`/t/${t.id}`} className="block">
-        {inner}
-      </Link>
-    </li>
+    </Link>
   );
 }
