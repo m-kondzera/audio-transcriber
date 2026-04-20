@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { AudioLines, AlertTriangle, Plus } from "lucide-react";
 import { LibraryHeader } from "./library-header";
 import { LibraryToolbar } from "./library-toolbar";
@@ -38,12 +38,23 @@ export function LibraryView({
   folderName: string | null;
 }) {
   const router = useRouter();
-  const [view, setView] = useState<View>("table");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const viewParam = (searchParams.get("view") as View | null) ?? null;
+  const [view, setViewState] = useState<View>(() => {
+    if (viewParam === "cards" || viewParam === "table") return viewParam;
+    try {
+      const v = window.localStorage.getItem(VIEW_KEY);
+      if (v === "cards" || v === "table") return v;
+    } catch {}
+    return "table";
+  });
+
   const [sort, setSort] = useState<Sort>("recent");
   const [query, setQuery] = useState(q ?? "");
   const [bulkMode, setBulkMode] = useState(false);
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
-  const [exportOpenForId, setExportOpenForId] = useState<string | null>(null);
   const [bulkExportOpen, setBulkExportOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -51,16 +62,17 @@ export function LibraryView({
 
   useEffect(() => {
     try {
-      const v = window.localStorage.getItem(VIEW_KEY);
-      if (v === "cards" || v === "table") setView(v);
       const s = window.localStorage.getItem(SORT_KEY);
       if (s === "recent" || s === "duration") setSort(s);
     } catch {}
   }, []);
 
   const changeView = (v: View) => {
-    setView(v);
+    setViewState(v);
     try { window.localStorage.setItem(VIEW_KEY, v); } catch {}
+    const sp = new URLSearchParams(searchParams.toString());
+    sp.set("view", v);
+    router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
   };
   const changeSort = (s: Sort) => {
     setSort(s);
@@ -156,7 +168,6 @@ export function LibraryView({
             has={sel.has}
             bulkMode={bulkMode}
             onToggle={sel.toggle}
-            onExport={setExportOpenForId}
           />
         ) : (
           <TableView
@@ -177,24 +188,6 @@ export function LibraryView({
           allSelected={sel.allSelected}
           folderNames={folderNames}
           onExport={() => setBulkExportOpen(true)}
-        />
-      ) : null}
-
-      {exportOpenForId ? (
-        <ExportModal
-          open
-          onClose={() => setExportOpenForId(null)}
-          mode={{
-            kind: "single",
-            transcript: {
-              id: exportOpenForId,
-              title: sorted.find((t) => t.id === exportOpenForId)?.title ?? "",
-              segments: [],
-              chapters: [],
-              highlights: [],
-              summary: null,
-            },
-          }}
         />
       ) : null}
 
