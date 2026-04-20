@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import type { Segment } from "@/lib/segments";
-import type { Chapter, Highlight } from "@/lib/insights";
+import { useState } from "react";
 import { getModel } from "@/lib/asr-catalog";
+import { formatDuration } from "@/lib/format";
 import { useTranscriptionStream } from "./use-transcription-stream";
 import { useDetailState } from "./use-detail-state";
-import { DetailHeader } from "./detail-header";
-import { PlayerBar } from "./player-bar";
+import { PlayerBar } from "./player/player-bar";
 import { TabRail } from "./tab-rail";
 import { TranscriptTab } from "./transcript-tab";
 import { ChaptersTab } from "./chapters-tab";
@@ -52,55 +50,46 @@ export function DetailShell({
   const [speed, setSpeed] = useState<number>(readStoredSpeed);
   const [exportOpen, setExportOpen] = useState(false);
 
-  const speakerCount = useMemo(() => {
-    const set = new Set<string>();
-    for (const s of stream.segments) if (s.speaker) set.add(s.speaker);
-    return set.size;
-  }, [stream.segments]);
-
   const isReady = stream.segments.length > 0;
 
-  const cycleSpeed = useCallback(() => {
-    const rates = [0.75, 1, 1.25, 1.5];
-    const next = rates[(rates.indexOf(speed) + 1) % rates.length];
-    setSpeed(next);
-    try { window.localStorage.setItem("scribe.detail.speed", String(next)); } catch {}
-    state.waveRef.current?.setSpeed(next);
-  }, [speed, state.waveRef]);
+  const modelLabel = getModel(transcript.asrModel).label;
+  const duration = transcript.durationSec ? formatDuration(transcript.durationSec) : "—";
 
   const onJumpToTranscript = (sec: number) => state.jumpToTab("transcript", sec);
 
   return (
     <div className="flex flex-1 flex-col">
-      <DetailHeader
-        transcript={transcript}
-        onExportClick={() => setExportOpen(true)}
-        speakerCount={speakerCount}
+      <PlayerBar
+        transcriptId={transcript.id}
+        title={transcript.title}
+        lang={transcript.language}
+        model={modelLabel}
+        duration={duration}
+        durationSec={transcript.durationSec ?? 0}
+        currentTime={state.currentTime}
+        playing={state.playing}
+        speed={speed}
+        waveRef={state.waveRef}
+        src={`/api/transcriptions/${transcript.id}/audio`}
+        folderId={transcript.folderId}
+        onTogglePlay={() => {
+          const ref = state.waveRef.current;
+          if (!ref) return;
+          if (state.playing) ref.pause(); else ref.play();
+        }}
+        onSkip={(delta) => state.seekAndPlay(Math.max(0, state.currentTime + delta))}
+        onSpeedChange={(s) => {
+          setSpeed(s);
+          try { window.localStorage.setItem("scribe.detail.speed", String(s)); } catch {}
+          state.waveRef.current?.setSpeed(s);
+        }}
+        onTimeUpdate={state.setCurrentTime}
+        onPlayStateChange={(p) => state.setPlaying(p)}
+        onOpenBundleExport={() => setExportOpen(true)}
+        onRegenerate={() => stream.regenerate("big_summary")}
+        onRename={() => { /* TODO(3.11): wire rename — was in RenameTitle inside DetailHeader */ }}
+        onDelete={() => { /* TODO(3.11): wire delete — was not yet implemented in DetailHeader */ }}
       />
-
-      {isReady ? (
-        <div
-          className="sticky z-10 border-b border-[var(--overlay-1)] px-6 py-3 backdrop-blur-xl"
-          style={{ top: 64, background: "color-mix(in srgb, var(--background) 85%, transparent)" }}
-        >
-          <PlayerBar
-            src={`/api/transcriptions/${transcript.id}/audio`}
-            durationSec={transcript.durationSec}
-            currentTime={state.currentTime}
-            playing={state.playing}
-            speed={speed}
-            onTimeUpdate={state.setCurrentTime}
-            onSkip={(delta) => state.seekAndPlay(Math.max(0, state.currentTime + delta))}
-            onTogglePlay={() => {
-              const ref = state.waveRef.current;
-              if (!ref) return;
-              if (state.playing) ref.pause(); else ref.play();
-            }}
-            onSpeedChange={cycleSpeed}
-            waveRef={state.waveRef}
-          />
-        </div>
-      ) : null}
 
       {stream.asrFallback ? (
         <FallbackBanner
