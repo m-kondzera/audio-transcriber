@@ -3,7 +3,7 @@ import type { Segment } from "./segments";
 import type { Chapter, Highlight } from "./insights";
 import type { BigSummary } from "./big-summary";
 
-export type ExportFormat = "txt" | "srt" | "vtt" | "json" | "docx" | "pdf";
+export type ExportFormat = "txt" | "srt" | "vtt" | "md" | "json" | "docx" | "pdf";
 
 export type ExportOptions = {
   timestamps: boolean;
@@ -41,6 +41,7 @@ const CONTENT_TYPES: Record<ExportFormat, string> = {
   txt:  "text/plain; charset=utf-8",
   srt:  "application/x-subrip; charset=utf-8",
   vtt:  "text/vtt; charset=utf-8",
+  md:   "text/markdown; charset=utf-8",
   json: "application/json; charset=utf-8",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pdf:  "application/pdf",
@@ -50,6 +51,7 @@ const FILE_EXTS: Record<ExportFormat, string> = {
   txt:  "txt",
   srt:  "srt",
   vtt:  "vtt",
+  md:   "md",
   json: "json",
   docx: "docx",
   pdf:  "pdf",
@@ -89,6 +91,8 @@ export function exportSegments(
       return toSrt(segments, o);
     case "vtt":
       return toVtt(segments, o);
+    case "md":
+      return toMd(segments, o, chapters, highlights, summary, extra?.title);
     case "json":
       return toJson(segments, extra?.title, extra?.language, o, chapters, highlights, summary);
     case "docx":
@@ -204,6 +208,49 @@ function toJson(
   if (opts.highlights) out.highlights = highlights;
 
   return JSON.stringify(out, null, 2);
+}
+
+// ── Markdown ──────────────────────────────────────────────────────────────────
+function toMd(
+  segments: Segment[],
+  opts: ExportOptions,
+  chapters: Chapter[],
+  highlights: Highlight[],
+  summary: BigSummary | null,
+  title?: string,
+): string {
+  const parts: string[] = [];
+
+  if (title) parts.push(`# ${title}\n`);
+
+  if (opts.summary && summary) {
+    parts.push(`## Summary\n\n${summary.tldr}\n`);
+  }
+
+  const chapterAtSegment = buildChapterIndex(segments, chapters);
+
+  const lines: string[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i];
+    if (opts.chapters && chapterAtSegment[i]) {
+      lines.push(`\n## ${chapterAtSegment[i]}\n`);
+    }
+    const prefix: string[] = [];
+    if (opts.timestamps) prefix.push(`\`${mmss(s.start)}\``);
+    if (opts.speakers && s.speaker) prefix.push(`**${s.speaker}:**`);
+    lines.push(prefix.length > 0 ? `${prefix.join(" ")} ${s.text}` : s.text);
+  }
+  parts.push(lines.join("\n\n"));
+
+  if (opts.highlights && highlights.length > 0) {
+    const section = ["\n## Highlights\n"];
+    for (const h of highlights) {
+      section.push(`- \`${mmss(h.start)}\` ${h.text}`);
+    }
+    parts.push(section.join("\n"));
+  }
+
+  return parts.join("\n");
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

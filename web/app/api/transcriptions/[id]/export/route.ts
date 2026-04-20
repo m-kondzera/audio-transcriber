@@ -19,7 +19,7 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 const FORMATS: ReadonlySet<ExportFormat> = new Set([
-  "txt", "srt", "vtt", "json", "docx", "pdf",
+  "txt", "srt", "vtt", "md", "json", "docx", "pdf",
 ]);
 
 export async function GET(req: Request, ctx: Params): Promise<Response> {
@@ -29,6 +29,10 @@ export async function GET(req: Request, ctx: Params): Promise<Response> {
   const fmt = (url.searchParams.get("format") ?? "txt") as ExportFormat;
   if (!FORMATS.has(fmt)) {
     return NextResponse.json({ error: "unsupported format" }, { status: 400 });
+  }
+  const content = (url.searchParams.get("content") as "original" | "translation" | "both") ?? "original";
+  if (content !== "original") {
+    return NextResponse.json({ error: "no_translation" }, { status: 409 });
   }
   const opts = parseExportOptions(url.searchParams.get("opts"));
 
