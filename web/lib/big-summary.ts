@@ -11,6 +11,7 @@ const ActionItemSchema = z.object({ text: z.string().min(1) });
 
 const BigSummarySchema = z.object({
   tldr: z.string().min(1),
+  tldr_long: z.string().nullish(),
   key_points: z.array(KeyPointSchema).default([]),
   actions: z.array(ActionItemSchema).default([]),
   questions: z.array(z.string()).default([]),
@@ -21,6 +22,7 @@ export type ActionItem = z.infer<typeof ActionItemSchema>;
 
 export type BigSummary = {
   tldr: string;
+  tldrLong?: string | null;
   keyPoints: KeyPoint[];
   actions: ActionItem[];
   questions: string[];
@@ -30,8 +32,14 @@ export function parseBigSummary(json: Prisma.JsonValue | null | undefined): BigS
   if (json == null) return null;
   const parsed = BigSummarySchema.safeParse(json);
   if (!parsed.success) return null;
-  const { tldr, key_points, actions, questions } = parsed.data;
-  return { tldr, keyPoints: key_points, actions, questions };
+  const { tldr, tldr_long, key_points, actions, questions } = parsed.data;
+  return {
+    tldr,
+    tldrLong: typeof tldr_long === "string" ? tldr_long : null,
+    keyPoints: key_points,
+    actions,
+    questions,
+  };
 }
 
 export type ActionsState = Record<string, boolean>;
