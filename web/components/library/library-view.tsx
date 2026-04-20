@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { AudioLines, AlertTriangle, Plus } from "lucide-react";
+import { AudioLines } from "lucide-react";
 import { LibraryHeader } from "./library-header";
 import { LibraryToolbar } from "./library-toolbar";
 import { CardsView } from "./cards-view";
@@ -11,14 +11,7 @@ import { ActionBar } from "./action-bar";
 import { useSelection } from "./use-selection";
 import type { LibraryTranscript } from "./transcript-card";
 import { ExportModal } from "@/components/detail/export-modal/export-modal";
-import {
-  Modal,
-  ModalBody,
-  ModalButton,
-  ModalFooter,
-  ModalHeader,
-} from "@/components/ui/modal";
-import { NewTranscriptionForm } from "@/components/new-form";
+import { NewModal } from "@/components/new-modal/new-modal";
 
 type View = "cards" | "table";
 type Sort = "recent" | "duration";
@@ -57,8 +50,6 @@ export function LibraryView({
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
   const [bulkExportOpen, setBulkExportOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
-  const [discardOpen, setDiscardOpen] = useState(false);
-  const dirtyRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -108,17 +99,6 @@ export function LibraryView({
     sel.clear();
   };
 
-  const tryClose = useCallback(() => {
-    if (dirtyRef.current) setDiscardOpen(true);
-    else setNewOpen(false);
-  }, []);
-
-  const confirmDiscard = () => {
-    dirtyRef.current = false;
-    setDiscardOpen(false);
-    setNewOpen(false);
-  };
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "n") return;
@@ -133,12 +113,7 @@ export function LibraryView({
     return () => document.removeEventListener("keydown", onKey);
   }, [newOpen]);
 
-  const handleDirtyChange = useCallback((d: boolean) => {
-    dirtyRef.current = d;
-  }, []);
-
-  const handleSuccess = useCallback(() => {
-    dirtyRef.current = false;
+  const handleSuccess = useCallback((_id: string) => {
     setNewOpen(false);
     router.refresh();
   }, [router]);
@@ -199,51 +174,11 @@ export function LibraryView({
         />
       ) : null}
 
-      {newOpen ? (
-        <Modal open onClose={tryClose} labelledBy="new-title">
-          <ModalHeader
-            id="new-title"
-            icon={<Plus className="h-5 w-5" />}
-            title="New transcription"
-            description="Upload a file or paste a YouTube URL."
-            onClose={tryClose}
-          />
-          <ModalBody>
-            <div className="max-h-[72vh] overflow-y-auto">
-              <NewTranscriptionForm
-                onSuccess={handleSuccess}
-                onDirtyChange={handleDirtyChange}
-              />
-            </div>
-          </ModalBody>
-        </Modal>
-      ) : null}
-
-      <Modal
-        open={discardOpen}
-        onClose={() => setDiscardOpen(false)}
-        labelledBy="discard-title"
-      >
-        <ModalHeader
-          id="discard-title"
-          tone="danger"
-          icon={<AlertTriangle className="h-5 w-5" />}
-          title="Discard changes?"
-          description="Your file or YouTube URL will be cleared."
-          onClose={() => setDiscardOpen(false)}
-        />
-        <ModalBody>
-          <div className="h-2" />
-        </ModalBody>
-        <ModalFooter>
-          <ModalButton variant="ghost" onClick={() => setDiscardOpen(false)}>
-            Keep editing
-          </ModalButton>
-          <ModalButton variant="danger" onClick={confirmDiscard}>
-            Discard
-          </ModalButton>
-        </ModalFooter>
-      </Modal>
+      <NewModal
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        onSuccess={handleSuccess}
+      />
     </div>
   );
 }

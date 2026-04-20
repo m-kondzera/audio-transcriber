@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { UploadCloud, Link as LinkIcon, Loader2, Play } from "lucide-react";
 import { ASR_MODELS, DEFAULT_MODEL_ID, LANGUAGE_LABELS, getModel } from "@/lib/asr-catalog";
 import { Select } from "@/components/ui/select";
+import { startNewTranscription } from "@/lib/new-transcription";
 
 type Mode = "upload" | "youtube";
 
@@ -96,53 +97,25 @@ export function NewTranscriptionForm({
 
     setBusy(true);
     try {
-      let sourceKey: string | undefined;
-      let sourceName: string | undefined;
-
-      if (mode === "upload" && file) {
-        const presign = await fetch("/api/upload", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            filename: file.name,
-            contentType: file.type || "application/octet-stream",
-            size: file.size,
-          }),
-        });
-        if (!presign.ok) throw new Error((await presign.text()) || "Upload failed");
-        const { uploadUrl, sourceKey: key, sourceName: name, contentType } = (await presign.json()) as {
-          uploadUrl: string;
-          sourceKey: string;
-          sourceName: string;
-          contentType: string;
-        };
-        const put = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": contentType },
-          body: file,
-        });
-        if (!put.ok) throw new Error(`Upload to storage failed (${put.status})`);
-        sourceKey = key;
-        sourceName = name;
-      }
-
-      const create = await fetch("/api/transcriptions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sourceType: mode,
-          sourceKey,
-          sourceUrl: mode === "youtube" ? url.trim() : undefined,
-          sourceName,
-          title: sourceName?.replace(/\.[^.]+$/, "") || undefined,
-          language,
-          translate,
-          diarize,
-          asrModel: model,
-        }),
-      });
-      if (!create.ok) throw new Error((await create.text()) || "Creation failed");
-      const { id } = (await create.json()) as { id: string };
+      const req =
+        mode === "upload"
+          ? {
+              mode: "upload" as const,
+              file: file!,
+              language,
+              translate,
+              diarize,
+              asrModel: model as import("@/lib/asr-catalog").AsrModelId,
+            }
+          : {
+              mode: "youtube" as const,
+              url: url.trim(),
+              language,
+              translate,
+              diarize,
+              asrModel: model as import("@/lib/asr-catalog").AsrModelId,
+            };
+      const { id } = await startNewTranscription(req);
       onSuccess(id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unknown error occurred");
