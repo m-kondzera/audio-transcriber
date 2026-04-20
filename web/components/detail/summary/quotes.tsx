@@ -39,7 +39,7 @@ export function Quotes({ highlights }: { highlights: Highlight[] }) {
             className="font-serif italic text-[18px] leading-snug pl-7"
             style={{ color: "var(--fg)" }}
           >
-            "{q.text}"
+            {`\u201C${q.text}\u201D`}
           </p>
           <div
             className="pl-7 mt-2 font-mono text-[11px]"
