@@ -1,9 +1,20 @@
+// web/components/library/table-view.tsx
 "use client";
-import { TranscriptRow } from "./transcript-row";
+
+import Link from "next/link";
+import { ChevronRight, Folder } from "lucide-react";
+import { StatusBadge } from "./status-badge";
+import { MiniWaveform, seedFromId } from "./mini-waveform";
 import type { LibraryTranscript } from "./transcript-card";
+import { formatDuration } from "@/lib/format";
+import { relativeTime } from "@/lib/format";
 
 export function TableView({
-  items, has, bulkMode, onToggle, folders,
+  items,
+  has,
+  bulkMode,
+  onToggle,
+  folders,
 }: {
   items: LibraryTranscript[];
   has: (id: string) => boolean;
@@ -11,27 +22,100 @@ export function TableView({
   onToggle: (id: string) => void;
   folders: Record<string, string>;
 }) {
-
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
+    <div
+      className="rounded-xl overflow-hidden"
+      style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+    >
       <div
-        className="grid items-center gap-4 border-b border-border bg-[var(--overlay-1)] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted/70"
-        style={{ gridTemplateColumns: "28px 1fr 80px 80px 120px 120px" }}
+        className="grid items-center gap-4 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em]"
+        style={{
+          gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
+          color: "var(--muted)",
+          borderBottom: "1px solid var(--border)",
+        }}
       >
-        <span /><span>Title</span><span>Lang</span><span>Dur</span>
-        <span>Folder</span><span>Created</span>
+        <div>Title</div>
+        <div className="text-right">Lang</div>
+        <div className="text-right">Dur</div>
+        <div>Folder</div>
+        <div className="text-right">Created</div>
+        <div />
       </div>
-      {items.map((t, i) => (
-        <TranscriptRow
-          key={t.id}
-          t={t}
-          bulkMode={bulkMode}
-          isSel={has(t.id)}
-          onToggle={() => onToggle(t.id)}
-          folders={folders}
-          zebra={i % 2 === 1}
-        />
-      ))}
+      {items.map((r, i) => {
+        const isLast = i === items.length - 1;
+        return (
+          <div
+            key={r.id}
+            className="w-full grid items-center gap-4 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group"
+            style={{
+              gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
+              borderBottom: isLast ? "none" : "1px solid var(--border)",
+              color: "var(--fg)",
+            }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              {bulkMode ? (
+                <input
+                  type="checkbox"
+                  checked={has(r.id)}
+                  onChange={() => onToggle(r.id)}
+                  className="accent-[var(--accent)]"
+                  aria-label={`Select ${r.title}`}
+                />
+              ) : null}
+              <MiniWaveform seed={seedFromId(r.id)} />
+              <Link
+                href={`/t/${r.id}`}
+                className="truncate font-medium hover:underline"
+              >
+                {r.title}
+              </Link>
+              <StatusBadge status={r.status} />
+            </div>
+            <div
+              className="text-right font-mono text-[11px]"
+              style={{ color: "var(--muted)" }}
+            >
+              {r.language?.toUpperCase() ?? "—"}
+            </div>
+            <div
+              className="text-right font-mono text-[11.5px] tabular-nums"
+              style={{ color: "var(--muted)" }}
+            >
+              {r.durationSec ? formatDuration(r.durationSec) : "—"}
+            </div>
+            <div
+              className="truncate"
+              style={{ color: r.folderId ? "var(--fg)" : "var(--muted)" }}
+            >
+              {r.folderId ? (
+                <Link
+                  href={`/library?folderId=${r.folderId}`}
+                  className="inline-flex items-center gap-1.5 hover:underline"
+                >
+                  <Folder size={12} style={{ color: "var(--muted)" }} />
+                  {folders[r.folderId] ?? "Folder"}
+                </Link>
+              ) : "—"}
+            </div>
+            <div
+              className="text-right text-[12px]"
+              style={{ color: "var(--muted)" }}
+            >
+              {relativeTime(r.createdAt)}
+            </div>
+            <Link
+              href={`/t/${r.id}`}
+              className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity"
+              style={{ color: "var(--muted)" }}
+              aria-label="Open"
+            >
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+        );
+      })}
     </div>
   );
 }
