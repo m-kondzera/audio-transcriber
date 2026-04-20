@@ -1,27 +1,32 @@
+// web/components/library/cards-view.tsx
 "use client";
+
 import { TranscriptCard, type LibraryTranscript } from "./transcript-card";
 
 export function CardsView({
-  items, has, bulkMode, onToggle, onExport,
+  items,
+  has,
+  bulkMode,
+  onToggle,
 }: {
   items: LibraryTranscript[];
   has: (id: string) => boolean;
   bulkMode: boolean;
   onToggle: (id: string) => void;
+  /** @deprecated — forwarded by library-view; will be removed in Task 2.8 */
   onExport?: (id: string) => void;
 }) {
   return (
-    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {items.map((t) => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {items.map((r) => (
         <TranscriptCard
-          key={t.id}
-          t={t}
+          key={r.id}
+          item={r}
           bulkMode={bulkMode}
-          isSel={has(t.id)}
-          onToggle={() => onToggle(t.id)}
-          onExport={onExport}
+          selected={has(r.id)}
+          onToggle={onToggle}
         />
       ))}
-    </ul>
+    </div>
   );
 }
