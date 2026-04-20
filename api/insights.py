@@ -176,7 +176,8 @@ class ActionItem(BaseModel):
 
 
 class BigSummary(BaseModel):
-    tldr: str = Field(min_length=1)              # 3–6 sentences
+    tldr: str = Field(min_length=1)
+    tldr_long: str | None = None
     key_points: list[KeyPoint] = Field(min_length=3, max_length=7)
     actions: list[ActionItem] = Field(max_length=10)
     questions: list[str] = Field(max_length=8)
@@ -200,13 +201,18 @@ def big_summary(segments: list[Segment]) -> BigSummary | None:
     prompt = (
         "Read this transcript outline and produce a big summary.\n\n"
         "TL;DR: 3–6 sentences in the source language, no editorialization.\n"
+        "tldr_long: a longer 3–6 PARAGRAPH narrative in the source language. "
+        "Separate paragraphs with a blank line (\\n\\n). "
+        "Do NOT repeat the TL;DR verbatim; expand on context, reasoning, and nuance. "
+        "Each paragraph 2–5 sentences.\n"
         "key_points: 3–7 items. Each has title (<=120 chars), detail (1–3 sentences), "
         "and time (seconds) that MUST equal one of the listed segment starts. "
         "Order chronologically.\n"
         "actions: up to 10 commitments inferred from speakers. Empty list OK.\n"
         "questions: up to 8 core questions the discussion addressed. "
         "Empty list for monologues.\n\n"
-        'Respond as JSON: {"tldr":"...", "key_points":[{"title":"...","detail":"...","time":N}], '
+        'Respond as JSON: {"tldr":"...","tldr_long":"p1\\n\\np2\\n\\np3",'
+        '"key_points":[{"title":"...","detail":"...","time":N}], '
         '"actions":[{"text":"..."}], "questions":["..."]}\n\n'
         "Outline (index | start | end | text):\n"
         + "\n".join(f"{o['i']} | {o['start']} | {o['end']} | {o['text']}" for o in outline)
@@ -227,6 +233,7 @@ def big_summary(segments: list[Segment]) -> BigSummary | None:
         if 3 <= len(snapped) <= 7:
             return BigSummary(
                 tldr=parsed.tldr,
+                tldr_long=parsed.tldr_long,
                 key_points=snapped,
                 actions=parsed.actions,
                 questions=parsed.questions,
