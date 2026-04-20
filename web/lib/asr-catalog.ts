@@ -1,15 +1,22 @@
 export type AsrModelId =
   | "parakeet-1.1b-rnnt-multilingual"
-  | "whisper-large-v3";
+  | "whisper-large-v3"
+  | "scribe-turbo";
 
 export type AsrModel = {
   id: AsrModelId;
   label: string;
+  short: string;
+  tagline: string;
   description: string;
   supportsWordTimestamps: boolean;
   supportsDiarization: boolean;
   supportsTranslate: boolean;
-  languages: string[]; // "multi" means auto-detect
+  languages: string[];
+  speed: 1 | 2 | 3 | 4 | 5;
+  quality: 1 | 2 | 3 | 4 | 5;
+  badge: "Recommended" | "New" | null;
+  available: boolean;
   default?: boolean;
 };
 
@@ -20,10 +27,16 @@ export const ASR_MODELS: AsrModel[] = [
   {
     id: "parakeet-1.1b-rnnt-multilingual",
     label: "Parakeet multilingual",
-    description: "25 languages, word timestamps, diarization",
+    short: "Parakeet",
+    tagline: "Fast • 25 languages",
+    description: "NVIDIA's speedy multilingual model. Best balance of speed & accuracy.",
     supportsWordTimestamps: true,
-    supportsDiarization: true, // flip to false if Task A11 finds Parakeet ignores diarization config
+    supportsDiarization: true,
     supportsTranslate: false,
+    speed: 5,
+    quality: 4,
+    badge: "Recommended",
+    available: true,
     // Mirror api/asr/parakeet.py PARAKEET_LANGUAGES exactly.
     languages: [
       "multi",
@@ -36,15 +49,36 @@ export const ASR_MODELS: AsrModel[] = [
   },
   {
     id: "whisper-large-v3",
-    label: "Whisper multilingual",
-    description: "Legacy / translate-to-English",
+    label: "Whisper Large v3",
+    short: "Whisper",
+    tagline: "Accurate • 99 languages",
+    description: "OpenAI's flagship. Best accuracy, native translation to English.",
     supportsWordTimestamps: false,
     supportsDiarization: false,
     supportsTranslate: true,
+    speed: 3,
+    quality: 5,
+    badge: null,
+    available: true,
     languages: [
       "multi", "en", "es", "fr", "de", "it", "pt", "pl", "nl", "ru",
       "uk", "ja", "ko", "zh", "ar", "hi",
     ],
+  },
+  {
+    id: "scribe-turbo",
+    label: "Scribe Turbo",
+    short: "Turbo",
+    tagline: "Ultra-fast • English",
+    description: "English-only, fastest option for meetings and notes. Coming soon.",
+    supportsWordTimestamps: true,
+    supportsDiarization: false,
+    supportsTranslate: false,
+    speed: 5,
+    quality: 3,
+    badge: "New",
+    available: false,
+    languages: ["en"],
   },
 ];
 
