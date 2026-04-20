@@ -72,7 +72,7 @@ export function SideRail({
             {highlights.map((h, i) => (
               <div key={i} className="text-[12px] leading-relaxed">
                 <div className="font-serif italic" style={{ color: "var(--fg)" }}>
-                  "{h.text}"
+                  {`\u201C${h.text}\u201D`}
                 </div>
                 <div
                   className="mt-0.5 font-mono text-[10.5px]"
