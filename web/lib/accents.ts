@@ -61,3 +61,15 @@ export function accentStyleBlock(name: AccentName, isLight: boolean): string {
   const fg = isLight ? a.lightFg : a.fg;
   return `:root{--accent:${accent};--accent-strong:${strong};--accent-fg:${fg};}`;
 }
+
+/**
+ * SSR accent block that covers BOTH dark and light themes in one `<style>` tag.
+ * Emits `:root{...}` for the dark palette and `html.light{...}` for the light palette,
+ * so the anti-flash script's `html.light` class flip cascades to accent vars too —
+ * preventing flicker for `theme: "system"` users on a light OS.
+ */
+export function ssrAccentStyleBlock(name: AccentName): string {
+  const darkBlock = accentStyleBlock(name, false);
+  const lightBlock = accentStyleBlock(name, true).replace(/:root\{/, "html.light{");
+  return `${darkBlock}\n${lightBlock}`;
+}

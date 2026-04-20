@@ -6,7 +6,7 @@ import {
   PreferencesParseError,
 } from "@/lib/prefs";
 import type { Preferences } from "@/lib/prefs";
-import { accentStyleBlock } from "@/lib/accents";
+import { ssrAccentStyleBlock } from "@/lib/accents";
 import { PreferencesProvider } from "@/components/shell/preferences-provider";
 import { Sidebar } from "@/components/shell/sidebar";
 import { prisma } from "@/lib/prisma";
@@ -41,9 +41,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     prisma.transcript.count({ where: { userId: user.id } }),
   ]);
 
-  // SSR accent vars — prevents first-paint flicker before the client island runs.
-  const isLight = prefs.theme === "light";
-  const styleTag = accentStyleBlock(prefs.accent, isLight);
+  // SSR accent vars — emits both dark (:root) and light (html.light) palettes so the
+  // anti-flash class flip cascades to accent tokens with no flicker for system-theme users.
+  const styleTag = ssrAccentStyleBlock(prefs.accent);
 
   return (
     <PreferencesProvider initial={prefs}>
