@@ -1,0 +1,208 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft, Cpu, MoreHorizontal, Pause, Play, RotateCcw, RotateCw, FolderInput } from "lucide-react";
+import type { MutableRefObject } from "react";
+import { Dot } from "./dot";
+import { Waveform } from "./waveform";
+import { TransportButton } from "./transport-button";
+import { SpeedControl } from "./speed-control";
+import { OverflowMenu } from "./overflow-menu";
+import { ExportQuickPopover } from "../export/export-popover";
+import { MoveToFolderButton } from "@/components/move-to-folder";
+import { formatDuration } from "@/lib/format";
+
+type Ctl = {
+  play: () => void;
+  pause: () => void;
+  seekTo: (ratio: number) => void;
+  setSpeed: (r: number) => void;
+};
+
+export function PlayerBar({
+  transcriptId,
+  title,
+  lang,
+  model,
+  duration,
+  durationSec,
+  currentTime,
+  playing,
+  speed,
+  waveRef,
+  src,
+  folderId,
+  onBack,
+  onTogglePlay,
+  onSkip,
+  onSpeedChange,
+  onTimeUpdate,
+  onPlayStateChange,
+  onOpenBundleExport,
+  onRegenerate,
+  onRename,
+  onDelete,
+}: {
+  transcriptId: string;
+  title: string;
+  lang: string | null;
+  model: string;
+  duration: string;
+  durationSec: number;
+  currentTime: number;
+  playing: boolean;
+  speed: number;
+  waveRef: MutableRefObject<Ctl | null>;
+  src: string;
+  folderId: string | null;
+  onBack?: () => void;
+  onTogglePlay: () => void;
+  onSkip: (delta: number) => void;
+  onSpeedChange: (s: number) => void;
+  onTimeUpdate: (sec: number) => void;
+  onPlayStateChange: (playing: boolean) => void;
+  onOpenBundleExport: () => void;
+  onRegenerate: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
+  const remaining = Math.max(0, durationSec - currentTime);
+
+  return (
+    <div
+      className="px-6 pt-4 pb-3 sticky top-0 z-10"
+      style={{
+        background: "var(--surface)",
+        borderBottom: "1px solid var(--border)",
+      }}
+    >
+      {/* Row 1: title + meta + actions */}
+      <div className="flex items-center gap-3 mb-3">
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"
+            style={{ color: "var(--muted)" }}
+            aria-label="Back"
+          >
+            <ArrowLeft size={15} />
+          </button>
+        ) : (
+          <Link
+            href="/library"
+            className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"
+            style={{ color: "var(--muted)" }}
+            aria-label="Back to library"
+          >
+            <ArrowLeft size={15} />
+          </Link>
+        )}
+        <div className="min-w-0">
+          <div
+            className="font-serif text-[19px] leading-tight truncate"
+            style={{ color: "var(--fg)" }}
+          >
+            {title}
+          </div>
+          <div
+            className="flex items-center gap-2.5 mt-0.5 text-[11px]"
+            style={{ color: "var(--muted)" }}
+          >
+            <span className="font-mono">{(lang ?? "—").toUpperCase()}</span>
+            <Dot />
+            <span className="font-mono tabular-nums">{duration}</span>
+            <Dot />
+            <span className="font-mono truncate max-w-[260px]" title={model}>
+              <Cpu size={10} style={{ marginRight: 4, marginBottom: -1, display: "inline-block" }} />
+              {model}
+            </span>
+          </div>
+        </div>
+        <div className="flex-1" />
+        <ExportQuickPopover transcriptId={transcriptId} />
+        <MoveToFolderButton transcriptId={transcriptId} currentFolderId={folderId}>
+          {(openMove) => (
+            <button
+              type="button"
+              onClick={openMove}
+              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-[var(--surface-2)]"
+              style={{
+                background: "var(--surface-2)",
+                border: "1px solid var(--border)",
+                color: "var(--fg)",
+              }}
+            >
+              <FolderInput size={13} style={{ color: "var(--muted)" }} />
+              Move
+            </button>
+          )}
+        </MoveToFolderButton>
+        <OverflowMenu
+          onRename={onRename}
+          onDelete={onDelete}
+          onRegenerate={onRegenerate}
+          onOpenBundleExport={onOpenBundleExport}
+        />
+      </div>
+
+      {/* Row 2: transport + waveform + speed */}
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 shrink-0">
+          <TransportButton icon={<RotateCcw size={14} />} onClick={() => onSkip(-10)} title="Back 10s" />
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            className="h-11 w-11 flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95"
+            style={{
+              background: "var(--accent)",
+              color: "var(--accent-fg)",
+              boxShadow:
+                "0 1px 0 rgba(255,255,255,0.2) inset, 0 6px 16px -6px color-mix(in srgb, var(--accent) 60%, transparent)",
+            }}
+            aria-label={playing ? "Pause" : "Play"}
+          >
+            {playing ? <Pause size={16} strokeWidth={2.5} /> : <Play size={16} strokeWidth={2.5} style={{ marginLeft: 2 }} />}
+          </button>
+          <TransportButton icon={<RotateCw size={14} />} onClick={() => onSkip(10)} title="Forward 10s" />
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <Waveform
+            src={src}
+            speed={speed}
+            waveRef={waveRef}
+            onReady={() => {}}
+            onTimeUpdate={onTimeUpdate}
+            onPlayStateChange={onPlayStateChange}
+          />
+          <div
+            className="flex items-center mt-1.5 font-mono text-[10.5px] tabular-nums"
+            style={{ color: "var(--muted)" }}
+          >
+            <span>{formatDuration(currentTime)}</span>
+            <div className="flex-1 text-center">
+              <span
+                className="px-2 py-0.5 rounded"
+                style={{ background: "var(--surface-2)" }}
+              >
+                {playing ? (
+                  <span
+                    className="inline-block h-1.5 w-1.5 rounded-full mr-1.5 pulse-dot"
+                    style={{ background: "var(--accent)" }}
+                  />
+                ) : null}
+                {formatDuration(remaining)} remaining
+              </span>
+            </div>
+            <span>{formatDuration(durationSec)}</span>
+          </div>
+        </div>
+
+        <div className="shrink-0">
+          <SpeedControl value={speed} onChange={onSpeedChange} />
+        </div>
+      </div>
+    </div>
+  );
+}
