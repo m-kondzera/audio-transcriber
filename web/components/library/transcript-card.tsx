@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatDuration, formatRelative } from "@/lib/format";
 import { StatusBadge } from "./status-badge";
-import { MiniWaveform } from "./mini-waveform";
+import { MiniWaveform, seedFromId } from "./mini-waveform";
 
 export type LibraryTranscript = {
   id: string;
@@ -94,7 +94,7 @@ export function TranscriptCard({
         <h3 className="line-clamp-2 pr-12 text-[15px] font-semibold leading-snug text-foreground/90 transition-colors group-hover:text-foreground">
           {t.title}
         </h3>
-        <StatusBadge status={t.status} progress={t.progress} />
+        <StatusBadge status={t.status} />
       </div>
 
       <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted transition-colors group-hover:text-muted/80">
@@ -106,7 +106,9 @@ export function TranscriptCard({
         className="mt-4 -mx-1 px-1"
         style={{ opacity: t.status === "done" ? 0.9 : 0.4 }}
       >
-        <MiniWaveform id={t.id} width="100%" height={26} />
+        <div style={{ width: "100%", height: 26 }}>
+          <MiniWaveform seed={seedFromId(t.id)} width={48} height={26} fillMode />
+        </div>
       </div>
 
       {/* Chips row */}

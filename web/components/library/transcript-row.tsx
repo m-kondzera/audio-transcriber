@@ -98,7 +98,7 @@ export function TranscriptRow({
         <span className="truncate text-[13px] font-medium text-foreground/90">
           {t.title}
         </span>
-        <StatusBadge status={t.status} progress={t.progress} compact />
+        <StatusBadge status={t.status} />
       </div>
 
       {/* Language */}
