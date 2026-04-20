@@ -2,8 +2,9 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { WaveformHandle } from "@/components/waveform-player";
+import type { DetailTab } from "./tab-rail";
 
-export type DetailTab = "summary" | "transcript" | "chapters" | "highlights";
+export type { DetailTab };
 
 export function useDetailState() {
   const [activeTab, setActiveTab] = useState<DetailTab>("summary");
