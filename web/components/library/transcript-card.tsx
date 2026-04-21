@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { Play } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
 import { MiniWaveform, seedFromId } from "./mini-waveform";
 import { formatDuration } from "@/lib/format";
@@ -82,13 +83,12 @@ export function TranscriptCard({
           {dur}
         </div>
         {bulkMode ? (
-          <input
-            type="checkbox"
+          <Checkbox
             checked={selected}
             onChange={() => onToggle(item.id)}
             onClick={(e) => e.stopPropagation()}
-            className="absolute top-2 right-2 accent-[var(--accent)]"
-            aria-label={`Select ${item.title}`}
+            ariaLabel={`Select ${item.title}`}
+            className="absolute top-2 right-2"
           />
         ) : null}
       </div>
