@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { ChevronRight, Folder } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
 import { MiniWaveform, seedFromId } from "./mini-waveform";
 import type { LibraryTranscript } from "./transcript-card";
@@ -44,10 +45,19 @@ export function TableView({
       </div>
       {items.map((r, i) => {
         const isLast = i === items.length - 1;
+        const handleRowClick = () => {
+          const sel = window.getSelection();
+          if (sel && sel.toString().length > 0) return;
+          onToggle(r.id);
+        };
         return (
           <div
             key={r.id}
-            className="w-full grid items-center gap-4 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group"
+            onClick={bulkMode ? handleRowClick : undefined}
+            className={[
+              "w-full grid items-center gap-4 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group",
+              bulkMode ? "cursor-pointer" : "",
+            ].join(" ")}
             style={{
               gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
               borderBottom: isLast ? "none" : "1px solid var(--border)",
@@ -56,21 +66,24 @@ export function TableView({
           >
             <div className="flex items-center gap-3 min-w-0">
               {bulkMode ? (
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={has(r.id)}
                   onChange={() => onToggle(r.id)}
-                  className="accent-[var(--accent)]"
-                  aria-label={`Select ${r.title}`}
+                  onClick={(e) => e.stopPropagation()}
+                  ariaLabel={`Select ${r.title}`}
                 />
               ) : null}
               <MiniWaveform seed={seedFromId(r.id)} />
-              <Link
-                href={`/t/${r.id}`}
-                className="truncate font-medium hover:underline"
-              >
-                {r.title}
-              </Link>
+              {bulkMode ? (
+                <span className="truncate font-medium">{r.title}</span>
+              ) : (
+                <Link
+                  href={`/t/${r.id}`}
+                  className="truncate font-medium hover:underline"
+                >
+                  {r.title}
+                </Link>
+              )}
               <StatusBadge status={r.status} />
             </div>
             <div
@@ -92,6 +105,7 @@ export function TableView({
               {r.folderId ? (
                 <Link
                   href={`/library?folderId=${r.folderId}`}
+                  onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1.5 hover:underline"
                 >
                   <Folder size={12} style={{ color: "var(--muted)" }} />
@@ -107,6 +121,7 @@ export function TableView({
             </div>
             <Link
               href={`/t/${r.id}`}
+              onClick={(e) => e.stopPropagation()}
               className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity"
               style={{ color: "var(--muted)" }}
               aria-label="Open"
