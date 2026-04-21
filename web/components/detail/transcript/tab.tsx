@@ -17,6 +17,8 @@ export function TranscriptTab({
   translation,
   targetLang = "en",
   provider = "llm",
+  currentTime,
+  scrollContainerRef,
 }: {
   segments: Segment[];
   sourceLang: string | null;
@@ -24,7 +26,11 @@ export function TranscriptTab({
   translation: TranslationHook;
   targetLang?: string;
   provider?: string;
+  currentTime: number;
+  scrollContainerRef: React.RefObject<HTMLElement | null>;
 }) {
+  void currentTime;
+  void scrollContainerRef;
   const [view, setView] = useState<ViewMode>("original");
   const [query, setQuery] = useState("");
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Translation } from "@prisma/client";
 import { getModel } from "@/lib/asr-catalog";
 import { formatDuration } from "@/lib/format";
@@ -61,6 +61,7 @@ export function DetailShell({
   const state = useDetailState();
   const [speed, setSpeed] = useState<number>(readStoredSpeed);
   const [exportOpen, setExportOpen] = useState(false);
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
   const translationEN = useTranslation(
     transcript.id,
     "en",
@@ -149,7 +150,7 @@ export function DetailShell({
         onChange={state.setActiveTab}
       />
 
-      <section className="flex-1 min-h-0 overflow-y-auto px-6 py-8 pb-24">
+      <section ref={scrollContainerRef} className="flex-1 min-h-0 overflow-y-auto px-6 py-8 pb-24">
         {state.activeTab === "summary" ? (
           <SummaryTab
             summary={stream.bigSummary}
@@ -172,6 +173,8 @@ export function DetailShell({
               sourceLang={transcript.language}
               onSeek={state.seekAndPlay}
               translation={translationEN}
+              currentTime={state.currentTime}
+              scrollContainerRef={scrollContainerRef}
             />
           ) : null
         ) : state.activeTab === "chapters" ? (
