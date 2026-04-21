@@ -26,11 +26,19 @@ export function TranscriptSegment({
 }) {
   void index;
   const copy = async (s: string) => { try { await navigator.clipboard.writeText(s); } catch {} };
+  const handleRowClick = () => {
+    const sel = window.getSelection();
+    if (sel && sel.toString().length > 0) return;
+    onSeek(start);
+  };
   return (
-    <div className="group flex gap-3 p-3 rounded-lg transition-colors hover:bg-[var(--surface)]">
+    <div
+      className="group flex gap-3 p-3 rounded-lg transition-colors hover:bg-[var(--surface)] cursor-pointer"
+      onClick={handleRowClick}
+    >
       <button
         type="button"
-        onClick={() => onSeek(start)}
+        onClick={(e) => { e.stopPropagation(); onSeek(start); }}
         className="shrink-0 font-mono text-[10.5px] tabular-nums h-6 px-2 flex items-center gap-1 rounded self-start transition-colors"
         style={{ background: "var(--surface-2)", color: "var(--accent)" }}
         aria-label={`Jump to ${formatDuration(start)}`}
@@ -85,7 +93,10 @@ export function TranscriptSegment({
       <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
         <button
           type="button"
-          onClick={() => copy(view === "translated" ? (translated ?? original) : original)}
+          onClick={(e) => {
+            e.stopPropagation();
+            copy(view === "translated" ? (translated ?? original) : original);
+          }}
           className="h-6 w-6 flex items-center justify-center rounded hover:bg-[var(--surface-2)]"
           style={{ color: "var(--muted)" }}
           title="Copy"
