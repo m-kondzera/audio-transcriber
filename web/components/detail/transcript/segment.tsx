@@ -1,9 +1,42 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Copy, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 
 type View = "original" | "translated" | "sidebyside";
+
+function renderWithMatches(
+  text: string,
+  matches: Array<{ start: number; length: number; isActiveMatch: boolean }>,
+): ReactNode {
+  if (matches.length === 0) return text;
+  const sorted = [...matches].sort((a, b) => a.start - b.start);
+  const out: Array<string | ReactNode> = [];
+  let cursor = 0;
+  sorted.forEach((m, i) => {
+    if (m.start > cursor) out.push(text.slice(cursor, m.start));
+    const slice = text.slice(m.start, m.start + m.length);
+    out.push(
+      <mark
+        key={i}
+        style={{
+          background: "rgba(0,226,142,0.25)",
+          color: "inherit",
+          borderRadius: "2px",
+          padding: "0 1px",
+          outline: m.isActiveMatch ? "1.5px solid var(--accent)" : "none",
+          outlineOffset: "0px",
+        }}
+      >
+        {slice}
+      </mark>
+    );
+    cursor = m.start + m.length;
+  });
+  if (cursor < text.length) out.push(text.slice(cursor));
+  return <>{out}</>;
+}
 
 export function TranscriptSegment({
   index,
@@ -15,6 +48,7 @@ export function TranscriptSegment({
   view,
   onSeek,
   isActive,
+  matches,
 }: {
   index: number;
   original: string;
@@ -25,6 +59,7 @@ export function TranscriptSegment({
   view: View;
   onSeek: (sec: number) => void;
   isActive: boolean;
+  matches: Array<{ start: number; length: number; isActiveMatch: boolean }>;
 }) {
   void index;
   const copy = async (s: string) => { try { await navigator.clipboard.writeText(s); } catch {} };
@@ -68,7 +103,7 @@ export function TranscriptSegment({
 
         {view === "original" ? (
           <p className="text-[14px] leading-[1.65]" style={{ color: "var(--fg)" }}>
-            {original}
+            {renderWithMatches(original, matches)}
           </p>
         ) : null}
 
