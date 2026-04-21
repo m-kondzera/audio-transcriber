@@ -103,7 +103,7 @@ export function Sidebar({
             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[13px] transition-colors hover:bg-[var(--surface-2)]"
             style={{
               color: activeFolderId === f.id ? "var(--fg)" : "var(--muted)",
-              background: activeFolderId === f.id ? "var(--surface-2)" : "transparent",
+              background: activeFolderId === f.id ? "var(--surface-2)" : undefined,
             }}
           >
             <Folder size={14} />
@@ -127,7 +127,7 @@ export function Sidebar({
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-colors hover:bg-[var(--surface-2)]"
           style={{
             color: isSettings ? "var(--fg)" : "var(--muted)",
-            background: isSettings ? "var(--surface-2)" : "transparent",
+            background: isSettings ? "var(--surface-2)" : undefined,
           }}
         >
           <Settings size={14} />
