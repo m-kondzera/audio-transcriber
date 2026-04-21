@@ -1,6 +1,7 @@
 "use client";
 
 import type { ExportFormat, ExportOptions } from "@/lib/exporters";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type OptionKey = keyof ExportOptions;
 
@@ -59,26 +60,22 @@ export function ExportOptionsComp({
           const disabled = forced || !applicable;
 
           return (
-            <label
+            <div
               key={key}
               title={tooltip ?? (!applicable ? `Not applicable for ${format.toUpperCase()}` : undefined)}
               className={[
-                "flex cursor-pointer items-center gap-1.5 text-[12.5px]",
-                disabled ? "cursor-default opacity-40" : "",
+                "flex items-center gap-1.5 text-[12.5px]",
+                disabled ? "opacity-40" : "",
               ].join(" ")}
             >
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={checked}
                 disabled={disabled}
-                onChange={() => {
-                  if (disabled) return;
-                  onChange({ ...opts, [key]: !opts[key] });
-                }}
-                className="h-3.5 w-3.5 rounded accent-accent"
+                onChange={() => onChange({ ...opts, [key]: !opts[key] })}
+                ariaLabel={label}
               />
               <span className={disabled ? "text-muted" : ""}>{label}</span>
-            </label>
+            </div>
           );
         })}
       </div>
