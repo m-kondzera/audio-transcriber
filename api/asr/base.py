@@ -146,7 +146,7 @@ def segments_from_words(words: list[Word]) -> list[Segment]:
             Segment(
                 start=cur[0].start,
                 end=cur[-1].end,
-                text=" ".join(w.word for w in cur).strip(),
+                text=detokenize(cur),
                 words=list(cur),
             )
         )
@@ -181,7 +181,7 @@ def regroup_by_speaker(words: list[Word]) -> list[Segment]:
                 Segment(
                     start=cur[0].start,
                     end=cur[-1].end,
-                    text=" ".join(x.word for x in cur).strip(),
+                    text=detokenize(cur),
                     speaker=cur_speaker,
                     words=list(cur),
                 )
@@ -195,7 +195,7 @@ def regroup_by_speaker(words: list[Word]) -> list[Segment]:
             Segment(
                 start=cur[0].start,
                 end=cur[-1].end,
-                text=" ".join(x.word for x in cur).strip(),
+                text=detokenize(cur),
                 speaker=cur_speaker,
                 words=list(cur),
             )
