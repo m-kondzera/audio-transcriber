@@ -80,7 +80,7 @@ export function TldrCard({
 
       <div className="relative px-5">
         <div
-          className="font-serif leading-[1.5] whitespace-pre-wrap"
+          className="leading-[1.5] whitespace-pre-wrap"
           style={{
             color: "var(--fg)",
             fontSize: mode === "full" ? 17 : 19,
