@@ -45,14 +45,14 @@ export function DefaultsSection() {
                   if (disabled) return;
                   void patch({ defaultAsrModel: m.id as PrefsAsrModelId });
                 }}
-                className={`text-left p-2.5 rounded-lg transition-all disabled:opacity-55 disabled:cursor-not-allowed ${active || disabled ? "" : "hover:border-[var(--muted)]"}`}
+                className={`text-left p-2.5 rounded-lg transition-all disabled:opacity-55 disabled:cursor-not-allowed ${active ? "" : "border border-[var(--border)] hover:border-[var(--muted)]"}`}
                 style={{
                   background: active
                     ? "color-mix(in srgb, var(--accent) 10%, var(--surface))"
                     : "var(--surface)",
                   border: active
                     ? "1px solid color-mix(in srgb, var(--accent) 50%, transparent)"
-                    : "1px solid var(--border)",
+                    : undefined,
                 }}
               >
                 <div className="text-[12px] font-semibold" style={{ color: "var(--fg)" }}>

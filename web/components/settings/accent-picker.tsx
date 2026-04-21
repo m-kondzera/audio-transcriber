@@ -56,14 +56,15 @@ function AccentRadio({
     <button
       type="button"
       onClick={onClick}
-      className={`text-left p-3 rounded-xl transition-all relative ${active ? "" : "hover:border-[var(--muted)]"}`}
+      title={meta.note}
+      className={`text-left p-3 rounded-xl transition-all relative ${active ? "" : "border border-[var(--border)] hover:border-[var(--muted)]"}`}
       style={{
         background: active
           ? "color-mix(in srgb, var(--accent) 8%, var(--surface))"
           : "var(--surface)",
         border: active
           ? "1px solid color-mix(in srgb, var(--accent) 55%, transparent)"
-          : "1px solid var(--border)",
+          : undefined,
         boxShadow: active
           ? "0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)"
           : "none",

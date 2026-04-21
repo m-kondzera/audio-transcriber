@@ -25,17 +25,13 @@ export default async function SettingsPage() {
         </h1>
       </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-8 pb-12">
-        <div className="pt-6 space-y-8 2xl:space-y-0 2xl:flex 2xl:items-start 2xl:justify-between 2xl:gap-8">
-          <div className="space-y-8 min-w-0 max-w-[760px] 2xl:w-[660px] 2xl:max-w-none 2xl:flex-shrink-0">
-            <AppearanceSection />
-            <DefaultsSection />
-          </div>
-          <div className="space-y-8 min-w-0 max-w-[760px] 2xl:w-[540px] 2xl:max-w-none 2xl:flex-shrink-0">
-            <ProfileSection name={user.name} email={user.email} image={user.image} />
-            <AccountSection email={user.email} />
-            <DangerZone />
-          </div>
+      <div className="flex-1 overflow-y-auto px-8 pb-12">
+        <div className="max-w-[760px] space-y-8 pt-6">
+          <AppearanceSection />
+          <DefaultsSection />
+          <ProfileSection name={user.name} email={user.email} image={user.image} />
+          <AccountSection email={user.email} />
+          <DangerZone />
         </div>
       </div>
     </div>
