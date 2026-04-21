@@ -81,6 +81,38 @@ export function TranscriptTab({
     return m;
   }, [allMatches]);
 
+  const [activeMatchIndex, setActiveMatchIndex] = useState<number>(-1);
+
+  // Reset active match when the query changes. 0 if matches exist, -1 otherwise.
+  useEffect(() => {
+    setActiveMatchIndex(allMatches.length > 0 ? 0 : -1);
+  }, [query, allMatches.length]);
+
+  const scrollMatchIntoView = (idx: number) => {
+    const hit = allMatches[idx];
+    if (!hit) return;
+    const el = segmentRefs.current[hit.segmentIndex];
+    const container = scrollContainerRef.current;
+    if (!el || !container) return;
+    const target = el.offsetTop - container.clientHeight / 3;
+    suppressScrollUntilRef.current = Date.now() + 200;
+    container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+  };
+
+  const nextMatch = () => {
+    if (allMatches.length === 0) return;
+    const nextIdx = (activeMatchIndex + 1) % allMatches.length;
+    setActiveMatchIndex(nextIdx);
+    scrollMatchIntoView(nextIdx);
+  };
+
+  const prevMatch = () => {
+    if (allMatches.length === 0) return;
+    const prevIdx = (activeMatchIndex - 1 + allMatches.length) % allMatches.length;
+    setActiveMatchIndex(prevIdx);
+    scrollMatchIntoView(prevIdx);
+  };
+
   const translatedByIndex = useMemo(() => {
     const m = new Map<number, TranslatedSegment>();
     if (translation.segments) {
@@ -154,9 +186,9 @@ export function TranscriptTab({
           query={query}
           onQueryChange={setQuery}
           matchCount={allMatches.length}
-          activeMatchIndex={allMatches.length > 0 ? 0 : -1}
-          onPrev={() => {}}
-          onNext={() => {}}
+          activeMatchIndex={activeMatchIndex}
+          onPrev={prevMatch}
+          onNext={nextMatch}
         />
       </div>
 
@@ -191,7 +223,13 @@ export function TranscriptTab({
                 view={view}
                 onSeek={onSeek}
                 isActive={originalIndex === activeIndex}
-                matches={segMatches.map((m) => ({ ...m, isActiveMatch: false }))}
+                matches={segMatches.map((m) => {
+                  const isActive =
+                    activeMatchIndex >= 0 &&
+                    allMatches[activeMatchIndex]?.segmentIndex === originalIndex &&
+                    allMatches[activeMatchIndex]?.start === m.start;
+                  return { ...m, isActiveMatch: isActive };
+                })}
               />
             </div>
           );
