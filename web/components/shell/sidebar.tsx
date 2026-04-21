@@ -2,11 +2,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Folder, Library, LogOut, Plus, Settings } from "lucide-react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Folder, FolderPlus, Library, LogOut, Plus, Settings } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { ScribeMark } from "./scribe-mark";
 import { ThemeTabs } from "./theme-tabs";
+import {
+  Modal,
+  ModalBody,
+  ModalButton,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/ui/modal";
 
 type FolderLite = { id: string; name: string; count: number };
 type UserLite = {
@@ -25,15 +33,45 @@ export function Sidebar({
   user: UserLite;
   transcriptCount: number;
 }) {
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeFolderId = searchParams.get("folderId");
   const isLibrary = pathname === "/library";
   const isSettings = pathname === "/settings";
 
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [pending, start] = useTransition();
+
+  const closeNewFolder = () => {
+    if (pending) return;
+    setNewFolderOpen(false);
+    setNewFolderName("");
+  };
+
+  const submitNewFolder = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newFolderName.trim();
+    if (!trimmed) return;
+    start(async () => {
+      const res = await fetch("/api/folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (res.ok) {
+        setNewFolderOpen(false);
+        setNewFolderName("");
+        router.refresh();
+      }
+    });
+  };
+
   const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();
 
   return (
+    <>
     <aside
       style={{
         width: 232,
@@ -86,14 +124,17 @@ export function Sidebar({
         >
           Folders
         </span>
-        <Link
-          href="/library?newFolder=1"
-          className="h-5 w-5 flex items-center justify-center rounded hover:bg-[var(--surface-2)] transition-colors"
+        <button
+          type="button"
+          onClick={() => setNewFolderOpen(true)}
+          disabled={pending}
+          className="h-5 w-5 flex items-center justify-center rounded hover:bg-[var(--surface-2)] transition-colors disabled:opacity-50"
           style={{ color: "var(--muted)" }}
           title="New folder"
+          aria-label="New folder"
         >
           <Plus size={13} />
-        </Link>
+        </button>
       </div>
       <div className="px-3 mt-1.5 space-y-0.5 max-h-[40vh] overflow-y-auto">
         {folders.map((f) => (
@@ -179,6 +220,58 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+
+    <Modal
+      open={newFolderOpen}
+      onClose={closeNewFolder}
+      labelledBy="sidebar-new-folder-title"
+    >
+      <form onSubmit={submitNewFolder}>
+        <ModalHeader
+          id="sidebar-new-folder-title"
+          icon={<FolderPlus className="h-5 w-5" />}
+          title="New folder"
+          description="Group related transcripts together."
+          onClose={closeNewFolder}
+        />
+        <ModalBody>
+          <label
+            htmlFor="sidebar-new-folder-name"
+            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted"
+          >
+            Name
+          </label>
+          <input
+            id="sidebar-new-folder-name"
+            autoFocus
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            maxLength={60}
+            placeholder="e.g. Client interviews"
+            className="w-full rounded-lg border border-border bg-[var(--overlay-3)] px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/60 focus:border-indigo-400/50 focus:ring-2 focus:ring-indigo-400/20"
+          />
+          <div className="h-3" />
+        </ModalBody>
+        <ModalFooter>
+          <ModalButton
+            type="button"
+            variant="ghost"
+            onClick={closeNewFolder}
+            disabled={pending}
+          >
+            Cancel
+          </ModalButton>
+          <ModalButton
+            type="submit"
+            variant="accent"
+            disabled={pending || !newFolderName.trim()}
+          >
+            {pending ? "Creating..." : "Create folder"}
+          </ModalButton>
+        </ModalFooter>
+      </form>
+    </Modal>
+    </>
   );
 }
 
