@@ -9,7 +9,7 @@ import { DangerZone } from "@/components/settings/danger-zone";
 export default async function SettingsPage() {
   const user = await getCurrentUser();
   return (
-    <div className="flex flex-1 flex-col" style={{ background: "var(--bg)" }}>
+    <div className="flex flex-1 flex-col min-h-0" style={{ background: "var(--bg)" }}>
       <header className="px-8 pt-7 pb-2">
         <div
           className="text-[12px] font-semibold uppercase tracking-[0.14em]"
@@ -25,7 +25,7 @@ export default async function SettingsPage() {
         </h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-8 pb-12">
+      <div className="flex-1 min-h-0 overflow-y-auto px-8 pb-12">
         <div className="max-w-[760px] space-y-8 pt-6">
           <AppearanceSection />
           <DefaultsSection />
