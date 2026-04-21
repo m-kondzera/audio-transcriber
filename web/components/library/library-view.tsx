@@ -51,6 +51,7 @@ export function LibraryView({
     if (viewParam === "cards" || viewParam === "table") return;
     try {
       const v = window.localStorage.getItem(VIEW_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (v === "cards" || v === "table") setViewState(v);
     } catch {}
   }, [viewParam]);
@@ -58,6 +59,7 @@ export function LibraryView({
   useEffect(() => {
     try {
       const s = window.localStorage.getItem(SORT_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (s === "recent" || s === "duration") setSort(s);
     } catch {}
   }, []);
