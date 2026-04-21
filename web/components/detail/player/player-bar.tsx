@@ -15,7 +15,7 @@ import { formatDuration } from "@/lib/format";
 type Ctl = {
   play: () => void;
   pause: () => void;
-  seekTo: (ratio: number) => void;
+  seekTo: (sec: number) => void;
   setSpeed: (r: number) => void;
 };
 
