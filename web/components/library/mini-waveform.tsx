@@ -11,11 +11,18 @@ export function MiniWaveform({
   bars?: number;
   fillMode?: boolean;
 }) {
-  const values = Array.from({ length: bars }, (_, i) =>
-    0.25 +
-    Math.abs(Math.sin((i + seed) * 1.3)) * 0.72 +
-    Math.abs(Math.sin((i + seed) * 0.4)) * 0.15,
-  );
+  // Integer LCG — bit-stable across Node (server) and V8 (client). Math.sin
+  // diverges in the last ULP between engines, which survives the arithmetic
+  // chain and produces hydration mismatches on serialized <rect y=...>.
+  const values: number[] = [];
+  let h = (seed * 2654435761) | 0;
+  for (let i = 0; i < bars; i++) {
+    h = (h * 1103515245 + 12345) & 0x7fffffff;
+    const a = (h % 1000) / 1000;
+    h = (h * 1103515245 + 12345) & 0x7fffffff;
+    const b = (h % 1000) / 1000;
+    values.push(0.25 + a * 0.72 + b * 0.15);
+  }
   const barW = fillMode ? (100 / bars) * 0.55 : 1.6;
   const gap = fillMode ? (100 / bars) * 0.45 : 1.0;
   const step = barW + gap;
