@@ -26,6 +26,8 @@ from pydantic import BaseModel, Field
 
 from . import audio, asr, settings, storage, youtube
 from . import insights as insights_mod
+from . import translate as translate_mod
+from . import translators as translators_mod
 from .asr import Segment, TranscriptionResult, Word, segments_from_words
 from .asr.parakeet import UnsupportedLanguageError
 from .llm import health_check as _llm_health
@@ -48,6 +50,7 @@ def _sse(event: dict) -> bytes:
 
 @app.get("/health")
 def health() -> dict:
+    providers = translators_mod.list_providers()
     return {
         "ok": True,
         "storage": str(settings.STORAGE_DIR),
@@ -57,6 +60,8 @@ def health() -> dict:
         "llm_reachable": _llm_health(),
         "llm_model": settings.LLM_MODEL,
         "insights_auto": settings.INSIGHTS_AUTO,
+        "translate_providers": [p["id"] for p in providers],
+        "translation_ready": len(providers) > 0,
     }
 
 
@@ -82,6 +87,24 @@ class InsightBody(BaseModel):
     transcript_id: str
     segments: list[dict]
     text: str
+
+
+class TranslateSegmentsBody(BaseModel):
+    transcript_id: str
+    target_lang: str = "en"
+    source_lang: str = "multi"
+    provider: str = "llm"
+    segments: list[dict]
+
+
+class TranslateInsightsBody(BaseModel):
+    transcript_id: str
+    target_lang: str = "en"
+    source_lang: str = "multi"
+    provider: str = "llm"
+    tldr: str
+    tldr_long: str | None = None
+    key_points: list[dict]  # [{idx, title}]
 
 
 def _run_transcribe(
@@ -426,3 +449,46 @@ def regenerate_insight(kind: str, body: InsightBody) -> StreamingResponse:
             yield _sse({"type": "insight", "kind": kind, "status": "error", "message": str(exc)})
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.post("/translate/segments")
+def translate_segments_route(body: TranslateSegmentsBody) -> StreamingResponse:
+    def gen():
+        try:
+            for ev in translate_mod.translate_segments(
+                body.segments,
+                provider=body.provider,
+                source_lang=body.source_lang,
+                target_lang=body.target_lang,
+            ):
+                yield _sse(ev)
+            yield _sse({"type": "done"})
+        except Exception as exc:  # noqa: BLE001
+            yield _sse({"type": "error", "fatal": True, "message": str(exc)})
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.post("/translate/insights")
+def translate_insights_route(body: TranslateInsightsBody) -> StreamingResponse:
+    def gen():
+        try:
+            for ev in translate_mod.translate_insights(
+                provider=body.provider,
+                source_lang=body.source_lang,
+                target_lang=body.target_lang,
+                tldr=body.tldr,
+                tldr_long=body.tldr_long,
+                key_points=body.key_points,
+            ):
+                yield _sse(ev)
+            yield _sse({"type": "done"})
+        except Exception as exc:  # noqa: BLE001
+            yield _sse({"type": "error", "fatal": True, "message": str(exc)})
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@app.get("/translate/models")
+def translate_models_route() -> dict:
+    return {"providers": translators_mod.list_providers()}
