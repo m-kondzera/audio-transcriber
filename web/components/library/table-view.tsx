@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight, Folder } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
@@ -23,13 +24,14 @@ export function TableView({
   onToggle: (id: string) => void;
   folders: Record<string, string>;
 }) {
+  const router = useRouter();
   return (
     <div
       className="rounded-xl overflow-hidden"
       style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
     >
       <div
-        className="grid items-center gap-4 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em]"
+        className="grid items-center gap-6 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em]"
         style={{
           gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
           color: "var(--muted)",
@@ -48,16 +50,17 @@ export function TableView({
         const handleRowClick = () => {
           const sel = window.getSelection();
           if (sel && sel.toString().length > 0) return;
-          onToggle(r.id);
+          if (bulkMode) {
+            onToggle(r.id);
+          } else {
+            router.push(`/t/${r.id}`);
+          }
         };
         return (
           <div
             key={r.id}
-            onClick={bulkMode ? handleRowClick : undefined}
-            className={[
-              "w-full grid items-center gap-4 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group",
-              bulkMode ? "cursor-pointer" : "",
-            ].join(" ")}
+            onClick={handleRowClick}
+            className="w-full grid items-center gap-6 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group cursor-pointer"
             style={{
               gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
               borderBottom: isLast ? "none" : "1px solid var(--border)",
@@ -79,6 +82,7 @@ export function TableView({
               ) : (
                 <Link
                   href={`/t/${r.id}`}
+                  onClick={(e) => e.stopPropagation()}
                   className="truncate font-medium hover:underline"
                 >
                   {r.title}
