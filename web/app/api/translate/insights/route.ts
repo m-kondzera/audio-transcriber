@@ -9,7 +9,13 @@ type Body = { transcriptId: string; targetLang?: string; provider?: string };
 
 export async function POST(req: Request): Promise<Response> {
   const user = await getCurrentUser();
-  const { transcriptId, targetLang = "en", provider = "llm" } = (await req.json()) as Body;
+  let body: Body;
+  try {
+    body = (await req.json()) as Body;
+  } catch {
+    return new Response("invalid body", { status: 400 });
+  }
+  const { transcriptId, targetLang = "en", provider = "llm" } = body;
 
   const t = await prisma.transcript.findFirst({
     where: { id: transcriptId, userId: user.id },
@@ -69,6 +75,16 @@ export async function POST(req: Request): Promise<Response> {
   let resultPayload: {
     tldr: string; tldr_long: string | null; key_point_titles: { idx: number; title: string }[];
   } | null = null;
+  let clientGone = false;
+
+  const safeWrite = async (data: Uint8Array) => {
+    if (clientGone) return;
+    try {
+      await writer.write(data);
+    } catch {
+      clientGone = true;
+    }
+  };
 
   (async () => {
     const reader = upstream.body!.getReader();
@@ -92,7 +108,7 @@ export async function POST(req: Request): Promise<Response> {
               };
             }
           } catch {}
-          await writer.write(encoder.encode(`data: ${line}\n\n`));
+          await safeWrite(encoder.encode(`data: ${line}\n\n`));
         }
       }
 
@@ -125,7 +141,9 @@ export async function POST(req: Request): Promise<Response> {
     } finally {
       await writer.close().catch(() => {});
     }
-  })();
+  })().catch(() => {
+    // Client aborted mid-stream or upstream errored — already handled above.
+  });
 
   return new Response(readable, {
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform" },

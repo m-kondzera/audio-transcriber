@@ -49,7 +49,8 @@ export function TranslationBanner({
       <button
         type="button"
         onClick={onRetranslate}
-        className="font-semibold hover:underline"
+        disabled={streaming}
+        className="font-semibold hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
         style={{ color: errored ? "var(--danger)" : "var(--lilac)" }}
       >
         Retranslate

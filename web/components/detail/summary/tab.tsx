@@ -71,7 +71,9 @@ export function SummaryTab({
               onClick={async () => {
                 const next = !translated;
                 setTranslated(next);
-                if (next) await translation.ensureInsights();
+                if (next) {
+                  try { await translation.ensureInsights(); } catch { /* ignored */ }
+                }
               }}
               className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition-colors"
               style={{

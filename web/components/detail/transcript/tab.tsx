@@ -30,7 +30,7 @@ export function TranscriptTab({
 
   const ensureIfNeeded = (next: ViewMode) => {
     setView(next);
-    if (next !== "original") void translation.ensureSegments();
+    if (next !== "original") translation.ensureSegments().catch(() => {});
   };
 
   const filtered = useMemo(() => {
@@ -81,7 +81,7 @@ export function TranscriptTab({
           state={translation.state}
           progress={translation.progress}
           error={translation.error}
-          onRetranslate={() => void translation.retranslate()}
+          onRetranslate={() => { translation.retranslate().catch(() => {}); }}
         />
       ) : null}
 
