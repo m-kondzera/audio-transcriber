@@ -25,7 +25,7 @@ export default async function SettingsPage() {
         </h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-8 pb-12">
+      <div className="flex-1 min-h-0 overflow-y-auto px-8 pb-12">
         <div className="max-w-[760px] space-y-8 pt-6">
           <AppearanceSection />
           <DefaultsSection />
