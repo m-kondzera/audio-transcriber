@@ -6,6 +6,7 @@ live here so both current and future backends can share them.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -92,6 +93,29 @@ class ASRBackend(Protocol):
         diarize: bool,
         offset_sec: float,
     ) -> TranscriptionResult: ...
+
+
+_TRAILING_PUNCT_RE = re.compile(r"\s+([,.!?;:\)\]\}»”’])")
+_LEADING_PUNCT_RE = re.compile(r"([\(\[\{«“‘])\s+")
+
+
+def detokenize(words: list[Word]) -> str:
+    """Join word tokens, gluing standalone punctuation to adjacent words.
+
+    NVIDIA Parakeet returns punctuation tokens (",", ".", "?") as separate
+    WordInfo entries. Naively space-joining them produces "hello , world .".
+    This function applies the space-join and then two regex passes to
+    collapse the whitespace that surrounds attach-to-neighbor punctuation.
+
+    Whisper-path tokens (already-punctuated like "world.") contain no
+    whitespace before their punctuation, so they pass through unchanged.
+    """
+    if not words:
+        return ""
+    text = " ".join(w.word for w in words)
+    text = _TRAILING_PUNCT_RE.sub(r"\1", text)
+    text = _LEADING_PUNCT_RE.sub(r"\1", text)
+    return text.strip()
 
 
 SENT_END = {".", "!", "?", "。", "！", "？"}
