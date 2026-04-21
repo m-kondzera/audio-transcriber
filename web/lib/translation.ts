@@ -54,17 +54,19 @@ export function useTranslation(
   const abortRef = useRef<AbortController | null>(null);
   const stateRef = useRef<State>("idle");
   stateRef.current = state;
+  const retranslatingRef = useRef(false);
 
   const runStream = useCallback(async (
     url: string,
     body: Record<string, unknown>,
     onResult: (row: Record<string, unknown>) => void,
   ) => {
-    abortRef.current?.abort();
+    abortRef.current?.abort(new DOMException("superseded", "AbortError"));
     const ctl = new AbortController();
     abortRef.current = ctl;
     setState("streaming");
     setError(null);
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -73,7 +75,7 @@ export function useTranslation(
         signal: ctl.signal,
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      const reader = res.body.getReader();
+      reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
       for (;;) {
@@ -105,6 +107,11 @@ export function useTranslation(
       if ((e as Error).name === "AbortError") return;
       setError((e as Error).message);
       setState("error");
+    } finally {
+      if (reader) {
+        reader.cancel().catch(() => {});
+        try { reader.releaseLock(); } catch { /* already released */ }
+      }
     }
   }, []);
 
@@ -149,39 +156,45 @@ export function useTranslation(
   }, [tldr, runStream, transcriptId, targetLang]);
 
   const retranslate = useCallback(async () => {
-    await fetch(`/api/translate/cache?transcriptId=${transcriptId}&targetLang=${targetLang}`, {
-      method: "DELETE",
-    });
-    setSegments(null);
-    setTldr(null);
-    setTldrLong(null);
-    setKeyPointTitles(null);
-    await runStream(
-      "/api/translate/segments",
-      { transcriptId, targetLang },
-      (obj) => {
-        const segs = obj.segments as TranslatedSegment[] | undefined;
-        if (segs) setSegments(segs);
-      },
-    );
-    await runStream(
-      "/api/translate/insights",
-      { transcriptId, targetLang },
-      (obj) => {
-        if (typeof obj.tldr === "string") setTldr(obj.tldr);
-        if (typeof obj.tldr_long === "string" || obj.tldr_long === null) {
-          setTldrLong(obj.tldr_long as string | null);
-        }
-        const titles = obj.key_point_titles;
-        if (Array.isArray(titles)) {
-          const rec: Record<number, string> = {};
-          for (const t of titles as { idx: number; title: string }[]) {
-            rec[t.idx] = t.title;
+    if (retranslatingRef.current) return;
+    retranslatingRef.current = true;
+    try {
+      await fetch(`/api/translate/cache?transcriptId=${transcriptId}&targetLang=${targetLang}`, {
+        method: "DELETE",
+      });
+      setSegments(null);
+      setTldr(null);
+      setTldrLong(null);
+      setKeyPointTitles(null);
+      await runStream(
+        "/api/translate/segments",
+        { transcriptId, targetLang },
+        (obj) => {
+          const segs = obj.segments as TranslatedSegment[] | undefined;
+          if (segs) setSegments(segs);
+        },
+      );
+      await runStream(
+        "/api/translate/insights",
+        { transcriptId, targetLang },
+        (obj) => {
+          if (typeof obj.tldr === "string") setTldr(obj.tldr);
+          if (typeof obj.tldr_long === "string" || obj.tldr_long === null) {
+            setTldrLong(obj.tldr_long as string | null);
           }
-          setKeyPointTitles(rec);
-        }
-      },
-    );
+          const titles = obj.key_point_titles;
+          if (Array.isArray(titles)) {
+            const rec: Record<number, string> = {};
+            for (const t of titles as { idx: number; title: string }[]) {
+              rec[t.idx] = t.title;
+            }
+            setKeyPointTitles(rec);
+          }
+        },
+      );
+    } finally {
+      retranslatingRef.current = false;
+    }
   }, [transcriptId, targetLang, runStream]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
