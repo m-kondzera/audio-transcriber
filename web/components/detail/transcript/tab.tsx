@@ -1,11 +1,12 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
 import { TranscriptSegment } from "./segment";
+import { AutoscrollToggle } from "./autoscroll-toggle";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
 
 type ViewMode = "original" | "translated" | "sidebyside";
@@ -32,6 +33,21 @@ export function TranscriptTab({
   void scrollContainerRef;
   const [view, setView] = useState<ViewMode>("original");
   const [query, setQuery] = useState("");
+  const [autoscroll, setAutoscroll] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("scribe.detail.autoscroll");
+      if (raw === "true") setAutoscroll(true);
+    } catch {}
+  }, []);
+
+  const handleAutoscrollChange = (next: boolean) => {
+    setAutoscroll(next);
+    try {
+      window.localStorage.setItem("scribe.detail.autoscroll", String(next));
+    } catch {}
+  };
 
   const ensureIfNeeded = (next: ViewMode) => {
     setView(next);
@@ -79,6 +95,7 @@ export function TranscriptTab({
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         <Tabs items={items} active={view} onChange={ensureIfNeeded} variant="segment-sub" />
         <div className="flex-1" />
+        <AutoscrollToggle enabled={autoscroll} onChange={handleAutoscrollChange} />
         <div
           className="flex items-center gap-2 h-8 px-3 rounded-lg w-[220px]"
           style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
