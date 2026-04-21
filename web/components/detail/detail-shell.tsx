@@ -160,6 +160,7 @@ export function DetailShell({
             highlights={stream.highlights}
             language={transcript.language}
             durationSec={transcript.durationSec}
+            translation={translationEN}
             onJump={onJumpToTranscript}
             onRegenerate={() => stream.regenerate("big_summary")}
             onToggleAction={stream.toggleAction}
