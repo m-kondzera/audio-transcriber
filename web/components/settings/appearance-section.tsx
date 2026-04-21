@@ -24,21 +24,25 @@ export function AppearanceSection() {
           className="flex p-0.5 rounded-lg w-fit"
           style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}
         >
-          {themes.map(({ id, Icon, label }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => { patch({ theme: id }).catch(() => {}); }}
-              className="h-8 px-3 rounded-md text-[12px] font-semibold flex items-center gap-1.5 transition-all"
-              style={{
-                background: prefs.theme === id ? "var(--surface)" : "transparent",
-                color: prefs.theme === id ? "var(--fg)" : "var(--muted)",
-              }}
-            >
-              <Icon size={12} />
-              {label}
-            </button>
-          ))}
+          {themes.map(({ id, Icon, label }) => {
+            const active = prefs.theme === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => { patch({ theme: id }).catch(() => {}); }}
+                className={`h-8 px-3 rounded-md text-[12px] font-semibold flex items-center gap-1.5 transition-all ${active ? "" : "hover:bg-[var(--surface)] hover:text-[var(--fg)]"}`}
+                style={
+                  active
+                    ? { background: "var(--surface)", color: "var(--fg)" }
+                    : { color: "var(--muted)" }
+                }
+              >
+                <Icon size={12} />
+                {label}
+              </button>
+            );
+          })}
         </div>
       </Row>
       <Row

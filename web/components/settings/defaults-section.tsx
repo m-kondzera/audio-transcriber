@@ -45,7 +45,7 @@ export function DefaultsSection() {
                   if (disabled) return;
                   void patch({ defaultAsrModel: m.id as PrefsAsrModelId });
                 }}
-                className="text-left p-2.5 rounded-lg transition-all disabled:opacity-55 disabled:cursor-not-allowed"
+                className={`text-left p-2.5 rounded-lg transition-all disabled:opacity-55 disabled:cursor-not-allowed ${active || disabled ? "" : "hover:border-[var(--muted)]"}`}
                 style={{
                   background: active
                     ? "color-mix(in srgb, var(--accent) 10%, var(--surface))"
@@ -74,10 +74,9 @@ export function DefaultsSection() {
         <select
           value={prefs.defaultLanguage}
           onChange={(e) => { void patch({ defaultLanguage: e.target.value }); }}
-          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px]"
+          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors"
           style={{
             background: "var(--surface)",
-            border: "1px solid var(--border)",
             color: "var(--fg)",
             appearance: "none",
           }}
@@ -117,10 +116,9 @@ export function DefaultsSection() {
         <select
           value={prefs.translationProvider}
           onChange={(e) => { void patch({ translationProvider: e.target.value as "llm" }); }}
-          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px]"
+          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors"
           style={{
             background: "var(--surface)",
-            border: "1px solid var(--border)",
             color: "var(--fg)",
             appearance: "none",
           }}
