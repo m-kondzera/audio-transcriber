@@ -104,6 +104,7 @@ export function TranscriptTab({
     const nextIdx = (activeMatchIndex + 1) % allMatches.length;
     setActiveMatchIndex(nextIdx);
     scrollMatchIntoView(nextIdx);
+    if (autoscroll) setUserScrollPaused(true);
   };
 
   const prevMatch = () => {
@@ -111,6 +112,7 @@ export function TranscriptTab({
     const prevIdx = (activeMatchIndex - 1 + allMatches.length) % allMatches.length;
     setActiveMatchIndex(prevIdx);
     scrollMatchIntoView(prevIdx);
+    if (autoscroll) setUserScrollPaused(true);
   };
 
   const translatedByIndex = useMemo(() => {
