@@ -1,0 +1,109 @@
+"use client";
+
+import { Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { Segment } from "@/lib/segments";
+import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { TranslationBanner } from "./translation-banner";
+import { TranscriptSegment } from "./segment";
+import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
+
+type ViewMode = "original" | "translated" | "sidebyside";
+
+export function TranscriptTab({
+  segments,
+  sourceLang,
+  onSeek,
+  translation,
+  targetLang = "en",
+  provider = "llm",
+}: {
+  segments: Segment[];
+  sourceLang: string | null;
+  onSeek: (sec: number) => void;
+  translation: TranslationHook;
+  targetLang?: string;
+  provider?: string;
+}) {
+  const [view, setView] = useState<ViewMode>("original");
+  const [query, setQuery] = useState("");
+
+  const ensureIfNeeded = (next: ViewMode) => {
+    setView(next);
+    if (next !== "original") void translation.ensureSegments();
+  };
+
+  const filtered = useMemo(() => {
+    if (!query) return segments;
+    const q = query.toLowerCase();
+    return segments.filter((s) => s.text.toLowerCase().includes(q));
+  }, [segments, query]);
+
+  const translatedByIndex = useMemo(() => {
+    const m = new Map<number, TranslatedSegment>();
+    if (translation.segments) {
+      for (const t of translation.segments) m.set(t.id, t);
+    }
+    return m;
+  }, [translation.segments]);
+
+  const items: TabItem<ViewMode>[] = [
+    { id: "original",   label: "Original",     sub: (sourceLang ?? "—").toUpperCase() },
+    { id: "translated", label: "Translation",  sub: targetLang.toUpperCase() },
+    { id: "sidebyside", label: "Side-by-side", sub: `${(sourceLang ?? "—").toUpperCase()} · ${targetLang.toUpperCase()}` },
+  ];
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
+        <Tabs items={items} active={view} onChange={ensureIfNeeded} variant="segment-sub" />
+        <div className="flex-1" />
+        <div
+          className="flex items-center gap-2 h-8 px-3 rounded-lg w-[220px]"
+          style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+        >
+          <Search size={13} style={{ color: "var(--muted)" }} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search transcript…"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[12.5px]"
+            style={{ color: "var(--fg)" }}
+          />
+        </div>
+      </div>
+
+      {view !== "original" ? (
+        <TranslationBanner
+          provider={provider}
+          fromLang={sourceLang ?? "multi"}
+          toLang={targetLang}
+          state={translation.state}
+          progress={translation.progress}
+          error={translation.error}
+          onRetranslate={() => void translation.retranslate()}
+        />
+      ) : null}
+
+      <div className="space-y-1">
+        {filtered.map((s) => {
+          const originalIndex = segments.indexOf(s);
+          const t = translatedByIndex.get(originalIndex);
+          return (
+            <TranscriptSegment
+              key={`${originalIndex}-${s.start}`}
+              index={originalIndex}
+              original={s.text}
+              translated={t?.text ?? null}
+              translatedFailed={!!t?.failed}
+              speaker={s.speaker ?? null}
+              start={s.start}
+              view={view}
+              onSeek={onSeek}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}

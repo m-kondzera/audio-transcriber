@@ -4,15 +4,24 @@ import { useState } from "react";
 import type { Translation } from "@prisma/client";
 import { getModel } from "@/lib/asr-catalog";
 import { formatDuration } from "@/lib/format";
+import { useTranslation } from "@/lib/translation";
 import { useTranscriptionStream } from "./use-transcription-stream";
 import { useDetailState } from "./use-detail-state";
 import { PlayerBar } from "./player/player-bar";
 import { TabRail } from "./tab-rail";
-import { TranscriptTab } from "./transcript-tab";
+import { TranscriptTab } from "./transcript/tab";
 import { ChaptersTab } from "./chapters-tab";
 import { HighlightsTab } from "./highlights-tab";
 import { SummaryTab } from "./summary/tab";
 import { ExportModal } from "./export-modal/export-modal";
+
+function firstTranslation(
+  list: Translation[] | undefined | null,
+  targetLang: string,
+  provider: string,
+): Translation | null {
+  return list?.find((t) => t.targetLang === targetLang && t.provider === provider) ?? null;
+}
 
 const VALID_SPEEDS = [0.75, 1, 1.25, 1.5];
 
@@ -52,6 +61,11 @@ export function DetailShell({
   const state = useDetailState();
   const [speed, setSpeed] = useState<number>(readStoredSpeed);
   const [exportOpen, setExportOpen] = useState(false);
+  const translationEN = useTranslation(
+    transcript.id,
+    "en",
+    firstTranslation(translations, "en", "llm"),
+  );
 
   const isReady = stream.segments.length > 0;
 
@@ -154,11 +168,9 @@ export function DetailShell({
           isReady ? (
             <TranscriptTab
               segments={stream.segments}
-              chapters={stream.chapters}
-              currentTime={state.currentTime}
-              editable={stream.status === "done"}
+              sourceLang={transcript.language}
               onSeek={state.seekAndPlay}
-              onEditSegment={stream.saveSegment}
+              translation={translationEN}
             />
           ) : null
         ) : state.activeTab === "chapters" ? (
