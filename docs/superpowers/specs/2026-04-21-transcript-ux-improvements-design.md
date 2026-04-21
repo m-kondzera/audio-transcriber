@@ -44,7 +44,7 @@ Four changes across two processes; no new API routes, no schema changes.
 ### Backend (`api/`)
 
 1. **`api/asr/base.py`** — introduce `detokenize(words: list[Word]) -> str` that joins word tokens while gluing punctuation tokens to adjacent words. Replace the two `" ".join(...)` call sites in `segments_from_words` and `regroup_by_speaker`. `SENT_END` splitting logic is unchanged — it only reads `word[-1]`, which still works on sentence-ending punctuation tokens.
-2. **`api/migrate_detokenize.py`** — one-shot Python script. For each `Transcript` row with segments JSON, re-run detokenization on the stored `words[]` to regenerate `text` per segment and the top-level `text`. For Whisper-produced rows where `words[]` is empty, fall back to a regex cleanup (`\s+([,.!?;:])` → the punctuation). Idempotent.
+2. **`web/scripts/migrate-detokenize.ts`** — one-shot TS script using Prisma (the Python backend doesn't touch the DB; Prisma lives in `web/`). For each `Transcript` row with segments JSON, re-run detokenization on the stored `words[]` to regenerate `text` per segment and the top-level `text`. For Whisper-produced rows where `words[]` is empty, fall back to a regex cleanup on the existing text. Idempotent. Invoked via `npx tsx web/scripts/migrate-detokenize.ts [--dry-run] [--only <id>] [--yes]`.
 
 ### Frontend (`web/components/detail/transcript/`)
 
@@ -61,7 +61,7 @@ Four changes across two processes; no new API routes, no schema changes.
 
 ### New files
 
-- `api/migrate_detokenize.py` — migration script. `--dry-run` prints first 5 before/after diffs and the total count, writes nothing. `--only <id>` runs one transcript.
+- `web/scripts/migrate-detokenize.ts` — migration script using Prisma. `--dry-run` prints first 5 before/after diffs and the total count, writes nothing. `--only <id>` runs one transcript. `--yes` skips interactive confirmation.
 - `api/tests/test_detokenize.py` — unit tests for `detokenize()`.
 - `web/components/detail/transcript/search-bar.tsx` — extracted search input + prev/next buttons + `N of M` counter.
 - `web/components/detail/transcript/autoscroll-toggle.tsx` — icon toggle + "Resume autoscroll" pill.
@@ -120,26 +120,21 @@ Smooth scroll fires multiple `scroll` events; a time window (~200ms) is used ins
 ### Punctuation detokenizer (`api/asr/base.py`)
 
 ```python
-TRAILING_PUNCT = {",", ".", "!", "?", ";", ":", ")", "]", "}", "»", "”", "’"}
-LEADING_PUNCT  = {"(", "[", "{", "«", "“", "‘"}
+import re
+
+_TRAILING_PUNCT_RE = re.compile(r"\s+([,.!?;:\)\]\}»”’])")
+_LEADING_PUNCT_RE  = re.compile(r"([\(\[\{«“‘])\s+")
 
 def detokenize(words: list[Word]) -> str:
-    out: list[str] = []
-    for i, w in enumerate(words):
-        tok = w.word
-        if not out:
-            out.append(tok)
-            continue
-        if len(tok) == 1 and tok in TRAILING_PUNCT:
-            out[-1] = out[-1] + tok
-        elif out[-1] and out[-1][-1] in LEADING_PUNCT:
-            out[-1] = out[-1] + tok
-        else:
-            out.append(tok)
-    return " ".join(out).strip()
+    if not words:
+        return ""
+    text = " ".join(w.word for w in words)
+    text = _TRAILING_PUNCT_RE.sub(r"\1", text)
+    text = _LEADING_PUNCT_RE.sub(r"\1", text)
+    return text.strip()
 ```
 
-Handles standalone trailing punctuation, opening brackets. Backward-compatible with Whisper output (already-punctuated tokens like `"world."` pass through unchanged).
+Regex-based to stay portable (the TS migration mirrors this in one line per regex). Handles standalone trailing punctuation tokens (`,` `.` `?` etc.) and opening brackets (`(` `[` etc.). Backward-compatible with Whisper output: already-punctuated tokens like `"world."` contain no whitespace-before-punct, so they pass through unchanged.
 
 ## Error handling
 
