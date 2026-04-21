@@ -5,8 +5,8 @@ import { useState } from "react";
 import type { BigSummary } from "@/lib/big-summary";
 import type { Chapter, Highlight } from "@/lib/insights";
 import type { Segment } from "@/lib/segments";
+import type { TranslationHook } from "@/lib/translation";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
-import { Tooltip } from "@/components/ui/tooltip";
 import { Overview } from "./overview";
 import { Actions } from "./actions";
 import { QA } from "./qa";
@@ -24,6 +24,7 @@ export function SummaryTab({
   highlights,
   language,
   durationSec,
+  translation,
   onJump,
   onRegenerate,
   onToggleAction,
@@ -36,12 +37,13 @@ export function SummaryTab({
   highlights: Highlight[];
   language: string | null;
   durationSec: number | null;
+  translation: TranslationHook;
   onJump: (sec: number) => void;
   onRegenerate: () => void;
   onToggleAction: (index: number, next: boolean) => void;
 }) {
   const [sub, setSub] = useState<Sub>("overview");
-  const [translated, setTranslated] = useState(false);  // stub: enabled in slice 5
+  const [translated, setTranslated] = useState(false);
 
   if (!summary) {
     return (
@@ -64,24 +66,25 @@ export function SummaryTab({
         <div className="flex items-center justify-between mb-5">
           <Tabs items={items} active={sub} onChange={setSub} variant="segment" />
           <div className="flex items-center gap-2">
-            <Tooltip label="Translation lands in the next slice" side="bottom">
-              <button
-                type="button"
-                disabled
-                onClick={() => setTranslated((v) => !v)}
-                className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  background: translated
-                    ? "color-mix(in srgb, var(--accent) 14%, transparent)"
-                    : "var(--surface)",
-                  border: "1px solid var(--border)",
-                  color: translated ? "var(--accent)" : "var(--muted)",
-                }}
-              >
-                <Languages size={12} />
-                {translated ? "EN" : "Original"}
-              </button>
-            </Tooltip>
+            <button
+              type="button"
+              onClick={async () => {
+                const next = !translated;
+                setTranslated(next);
+                if (next) await translation.ensureInsights();
+              }}
+              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition-colors"
+              style={{
+                background: translated
+                  ? "color-mix(in srgb, var(--accent) 14%, transparent)"
+                  : "var(--surface)",
+                border: "1px solid var(--border)",
+                color: translated ? "var(--accent)" : "var(--muted)",
+              }}
+            >
+              <Languages size={12} />
+              {translated ? "EN" : "Original"}
+            </button>
             <button
               type="button"
               onClick={onRegenerate}
@@ -99,7 +102,14 @@ export function SummaryTab({
         </div>
 
         {sub === "overview" ? (
-          <Overview summary={summary} translated={translated} onSeek={onJump} />
+          <Overview
+            summary={summary}
+            translated={translated}
+            translatedTldrShort={translation.tldr}
+            translatedTldrLong={translation.tldrLong}
+            translatedKeyPointTitles={translation.keyPointTitles ?? undefined}
+            onSeek={onJump}
+          />
         ) : sub === "actions" ? (
           <Actions summary={summary} actionsState={actionsState} onToggle={onToggleAction} />
         ) : sub === "qa" ? (
