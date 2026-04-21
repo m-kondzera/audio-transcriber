@@ -236,6 +236,7 @@ async function persist(id: string, event: PipelineEvent): Promise<void> {
         asrModel: event.asr_model,
       },
     });
+    await prisma.translation.deleteMany({ where: { transcriptId: id } }).catch(() => {});
     return;
   }
   if (event.type === "insight" && event.status === "done") {
