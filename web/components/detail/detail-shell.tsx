@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Translation } from "@prisma/client";
 import { getModel } from "@/lib/asr-catalog";
 import { formatDuration } from "@/lib/format";
 import { useTranscriptionStream } from "./use-transcription-stream";
@@ -30,6 +31,7 @@ function readStoredSpeed(): number {
 export function DetailShell({
   transcript,
   initial,
+  translations,
   requestedAsrModel,
 }: {
   transcript: {
@@ -43,6 +45,7 @@ export function DetailShell({
     folderId: string | null;
   };
   initial: Parameters<typeof useTranscriptionStream>[0]["initial"];
+  translations: Translation[];
   requestedAsrModel: string;
 }) {
   const stream = useTranscriptionStream({ id: transcript.id, initial, requestedAsrModel });

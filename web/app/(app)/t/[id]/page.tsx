@@ -13,6 +13,9 @@ export default async function TranscriptPage({ params }: Params) {
   const user = await getCurrentUser();
   const t = await prisma.transcript.findFirst({
     where: { id, userId: user.id },
+    include: {
+      translations: { orderBy: { createdAt: "desc" } },
+    },
   });
   if (!t) notFound();
 
@@ -47,6 +50,7 @@ export default async function TranscriptPage({ params }: Params) {
         folderId: t.folderId,
       }}
       initial={initial}
+      translations={t.translations}
       requestedAsrModel={t.requestedAsrModel}
     />
   );
