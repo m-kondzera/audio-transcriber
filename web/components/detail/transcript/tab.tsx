@@ -1,12 +1,12 @@
 "use client";
 
-import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
 import { TranscriptSegment } from "./segment";
 import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
+import { SearchBar } from "./search-bar";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
 
 type ViewMode = "original" | "translated" | "sidebyside";
@@ -128,19 +128,14 @@ export function TranscriptTab({
         <Tabs items={items} active={view} onChange={ensureIfNeeded} variant="segment-sub" />
         <div className="flex-1" />
         <AutoscrollToggle enabled={autoscroll} onChange={handleAutoscrollChange} />
-        <div
-          className="flex items-center gap-2 h-8 px-3 rounded-lg w-[220px]"
-          style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
-        >
-          <Search size={13} style={{ color: "var(--muted)" }} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search transcript…"
-            className="flex-1 min-w-0 bg-transparent outline-none text-[12.5px]"
-            style={{ color: "var(--fg)" }}
-          />
-        </div>
+        <SearchBar
+          query={query}
+          onQueryChange={setQuery}
+          matchCount={0}
+          activeMatchIndex={-1}
+          onPrev={() => {}}
+          onNext={() => {}}
+        />
       </div>
 
       {view !== "original" ? (
