@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignVerticalJustifyCenter } from "lucide-react";
+import { AlignVerticalJustifyCenter, ArrowDown } from "lucide-react";
 
 export function AutoscrollToggle({
   enabled,
@@ -24,6 +24,23 @@ export function AutoscrollToggle({
     >
       <AlignVerticalJustifyCenter size={13} />
       Autoscroll
+    </button>
+  );
+}
+
+export function ResumeAutoscrollPill({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="fixed bottom-28 right-8 flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-medium shadow-lg transition-colors"
+      style={{
+        background: "var(--accent)",
+        color: "var(--background)",
+      }}
+    >
+      <ArrowDown size={13} />
+      Resume autoscroll
     </button>
   );
 }

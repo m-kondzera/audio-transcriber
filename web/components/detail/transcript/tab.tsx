@@ -6,7 +6,7 @@ import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
 import { TranscriptSegment } from "./segment";
-import { AutoscrollToggle } from "./autoscroll-toggle";
+import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
 
 type ViewMode = "original" | "translated" | "sidebyside";
@@ -85,16 +85,36 @@ export function TranscriptTab({
 
   const segmentRefs = useRef<Array<HTMLDivElement | null>>([]);
   const suppressScrollUntilRef = useRef<number>(0);
+  const [userScrollPaused, setUserScrollPaused] = useState(false);
 
   useEffect(() => {
-    if (!autoscroll || activeIndex < 0) return;
+    if (!autoscroll || userScrollPaused || activeIndex < 0) return;
     const container = scrollContainerRef.current;
     const el = segmentRefs.current[activeIndex];
     if (!container || !el) return;
     const target = el.offsetTop - container.clientHeight / 3;
     suppressScrollUntilRef.current = Date.now() + 200;
     container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
-  }, [activeIndex, autoscroll, scrollContainerRef]);
+  }, [activeIndex, autoscroll, userScrollPaused, scrollContainerRef]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const onScroll = () => {
+      // Our own programmatic scrolls fire a burst of scroll events —
+      // ignore them for 200ms after scrollTo fires.
+      if (Date.now() < suppressScrollUntilRef.current) return;
+      if (autoscroll) setUserScrollPaused(true);
+    };
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [autoscroll, scrollContainerRef]);
+
+  // When autoscroll toggles off, clear paused state so the next on flip
+  // starts fresh.
+  useEffect(() => {
+    if (!autoscroll) setUserScrollPaused(false);
+  }, [autoscroll]);
 
   const items: TabItem<ViewMode>[] = [
     { id: "original",   label: "Original",     sub: (sourceLang ?? "—").toUpperCase() },
@@ -159,6 +179,9 @@ export function TranscriptTab({
           );
         })}
       </div>
+      {autoscroll && userScrollPaused ? (
+        <ResumeAutoscrollPill onClick={() => setUserScrollPaused(false)} />
+      ) : null}
     </div>
   );
 }
