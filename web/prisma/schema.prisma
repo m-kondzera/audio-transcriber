@@ -113,9 +113,33 @@ model Transcript {
   chapters     String? // JSON-encoded
   highlights   String? // JSON-encoded
 
+  translations Translation[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId, createdAt])
   @@index([folderId])
+}
+
+model Translation {
+  id           String     @id @default(cuid())
+  transcriptId String
+  transcript   Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+
+  targetLang String
+  provider   String
+  sourceLang String
+
+  segmentsJson Json
+
+  tldrShort      String?
+  tldrLong       String?
+  keyPointTitles Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([transcriptId, targetLang, provider])
+  @@index([transcriptId])
 }
