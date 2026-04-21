@@ -2,6 +2,9 @@
 import { getCurrentUser } from "@/lib/auth";
 import { AppearanceSection } from "@/components/settings/appearance-section";
 import { ProfileSection } from "@/components/settings/profile-section";
+import { DefaultsSection } from "@/components/settings/defaults-section";
+import { AccountSection } from "@/components/settings/account-section";
+import { DangerZone } from "@/components/settings/danger-zone";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -25,8 +28,10 @@ export default async function SettingsPage() {
       <div className="flex-1 overflow-y-auto px-8 pb-12">
         <div className="max-w-[760px] space-y-8 pt-6">
           <AppearanceSection />
+          <DefaultsSection />
           <ProfileSection name={user.name} email={user.email} image={user.image} />
-          {/* Defaults + Account + Danger zone arrive in slice 6 */}
+          <AccountSection email={user.email} />
+          <DangerZone />
         </div>
       </div>
     </div>
