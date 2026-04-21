@@ -3,6 +3,7 @@
 import { Braces, Captions, ChevronDown, Download, FileCode2, FileText, File as FileIcon } from "lucide-react";
 import { useState } from "react";
 import { Popover } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type ContentMode = "original" | "translation" | "both";
 type ExportFormat = "txt" | "srt" | "vtt" | "md" | "pdf" | "docx" | "json";
@@ -150,30 +151,28 @@ export function ExportQuickPopover({ transcriptId }: { transcriptId: string }) {
 
           <div className="h-px my-1.5 mx-2" style={{ background: "var(--border)" }} />
 
-          <label
-            className="flex items-center gap-2 px-2.5 py-1.5 text-[11.5px] cursor-pointer rounded hover:bg-[var(--surface-2)]"
+          <div
+            className="flex items-center gap-2 px-2.5 py-1.5 text-[11.5px] rounded hover:bg-[var(--surface-2)]"
             style={{ color: "var(--muted)" }}
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={includeTimestamps}
-              onChange={(e) => setIncludeTimestamps(e.target.checked)}
-              className="accent-[var(--accent)]"
+              onChange={setIncludeTimestamps}
+              ariaLabel="Include timestamps"
             />
             Include timestamps
-          </label>
-          <label
-            className="flex items-center gap-2 px-2.5 py-1.5 text-[11.5px] cursor-pointer rounded hover:bg-[var(--surface-2)]"
+          </div>
+          <div
+            className="flex items-center gap-2 px-2.5 py-1.5 text-[11.5px] rounded hover:bg-[var(--surface-2)]"
             style={{ color: "var(--muted)" }}
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={includeSpeakers}
-              onChange={(e) => setIncludeSpeakers(e.target.checked)}
-              className="accent-[var(--accent)]"
+              onChange={setIncludeSpeakers}
+              ariaLabel="Include speaker labels"
             />
             Include speaker labels
-          </label>
+          </div>
         </div>
       )}
       placement="bottom-end"
