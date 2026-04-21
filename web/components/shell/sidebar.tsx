@@ -43,7 +43,10 @@ export function Sidebar({
       className="flex h-full flex-col shrink-0"
     >
       {/* Brand */}
-      <Link href="/library" className="flex items-center gap-2.5 px-5 py-5">
+      <Link
+        href="/library"
+        className="flex items-center gap-2.5 px-5 py-5 transition-opacity hover:opacity-80"
+      >
         <ScribeMark size={26} />
         <span className="font-serif text-[22px] tracking-tight" style={{ color: "var(--fg)" }}>
           Scribe
@@ -54,10 +57,10 @@ export function Sidebar({
       <nav className="px-3 mt-1">
         <Link
           href="/library"
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors"
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors hover:bg-[var(--surface-2)]"
           style={{
             color: isLibrary && !activeFolderId ? "var(--fg)" : "var(--muted)",
-            background: isLibrary && !activeFolderId ? "var(--surface-2)" : "transparent",
+            background: isLibrary && !activeFolderId ? "var(--surface-2)" : undefined,
           }}
         >
           <Library size={15} />
