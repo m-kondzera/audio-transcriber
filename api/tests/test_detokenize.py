@@ -41,3 +41,14 @@ def test_question_and_exclamation():
 def test_semicolon_and_colon():
     words = [w("one"), w(";"), w("two"), w(":"), w("three")]
     assert detokenize(words) == "one; two: three"
+
+
+def test_detokenize_text_cleans_concatenated_string():
+    from api.asr.base import detokenize_text
+    assert detokenize_text("") == ""
+    assert detokenize_text("hello , world .") == "hello, world."
+    assert detokenize_text("( see above )") == "(see above)"
+    # Idempotent: applying twice doesn't change the result.
+    once = detokenize_text("hello , world .")
+    twice = detokenize_text(once)
+    assert once == twice

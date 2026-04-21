@@ -118,6 +118,19 @@ def detokenize(words: list[Word]) -> str:
     return text.strip()
 
 
+def detokenize_text(text: str) -> str:
+    """Clean already-assembled text (e.g. a concatenation of alt.transcript chunks).
+
+    Parallel to detokenize() but operates on a pre-assembled string instead of
+    a Word list. Same two regex passes, same order, so a future third rule added
+    to detokenize() should also be added here — or both should delegate to a
+    shared private helper if this grows.
+    """
+    text = _TRAILING_PUNCT_RE.sub(r"\1", text)
+    text = _LEADING_PUNCT_RE.sub(r"\1", text)
+    return text
+
+
 SENT_END = {".", "!", "?", "。", "！", "？"}
 MAX_SEGMENT_SEC = 15.0
 SILENCE_SPLIT_SEC = 0.8

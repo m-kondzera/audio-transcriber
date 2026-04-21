@@ -18,8 +18,7 @@ from .base import (
     Segment,
     TranscriptionResult,
     Word,
-    _LEADING_PUNCT_RE,
-    _TRAILING_PUNCT_RE,
+    detokenize_text,
 )
 
 
@@ -136,8 +135,7 @@ class WhisperBackend:
                 w.end += offset_sec
 
         text = " ".join(p.strip() for p in text_parts if p.strip()).strip()
-        text = _TRAILING_PUNCT_RE.sub(r"\1", text)
-        text = _LEADING_PUNCT_RE.sub(r"\1", text)
+        text = detokenize_text(text)
 
         # Whisper NIM: no word timestamps in practice — one chunk = one segment.
         if all_words:

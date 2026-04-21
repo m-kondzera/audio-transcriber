@@ -19,8 +19,7 @@ from .base import (
     Segment,
     TranscriptionResult,
     Word,
-    _LEADING_PUNCT_RE,
-    _TRAILING_PUNCT_RE,
+    detokenize_text,
     segments_from_words,
 )
 
@@ -166,8 +165,7 @@ class ParakeetBackend:
                 w.end += offset_sec
 
         text = " ".join(p.strip() for p in text_parts if p.strip()).strip()
-        text = _TRAILING_PUNCT_RE.sub(r"\1", text)
-        text = _LEADING_PUNCT_RE.sub(r"\1", text)
+        text = detokenize_text(text)
         segments = segments_from_words(all_words) if all_words else (
             [Segment(start=offset_sec, end=offset_sec + duration, text=text)] if text else []
         )
