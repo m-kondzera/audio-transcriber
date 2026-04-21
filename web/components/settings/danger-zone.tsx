@@ -42,12 +42,8 @@ export function DangerZone() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="h-9 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5"
-          style={{
-            background: "color-mix(in srgb, var(--danger) 10%, transparent)",
-            border: "1px solid color-mix(in srgb, var(--danger) 35%, transparent)",
-            color: "var(--danger)",
-          }}
+          className="h-9 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--danger)_18%,transparent)] border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] hover:border-[color-mix(in_srgb,var(--danger)_50%,transparent)]"
+          style={{ color: "var(--danger)" }}
         >
           <Trash2 size={11} />
           Delete all transcripts
@@ -102,7 +98,7 @@ export function DangerZone() {
               type="button"
               disabled={!canConfirm}
               onClick={run}
-              className="h-10 px-4 rounded-lg text-[13px] font-semibold transition-all disabled:opacity-40"
+              className="h-10 px-4 rounded-lg text-[13px] font-semibold transition-all hover:opacity-90 disabled:opacity-40 disabled:hover:opacity-40"
               style={{
                 background: "var(--danger)",
                 color: "var(--accent-fg)",
