@@ -13,6 +13,11 @@ export async function GET(_req: Request, ctx: Params): Promise<Response> {
   const { id } = await ctx.params;
   const t = await prisma.transcript.findFirst({
     where: { id, userId: user.id },
+    include: {
+      translations: {
+        orderBy: { createdAt: "desc" },
+      },
+    },
   });
   if (!t) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json({ transcript: t });
