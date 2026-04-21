@@ -37,10 +37,6 @@ export function LibraryView({
   const viewParam = (searchParams.get("view") as View | null) ?? null;
   const [view, setViewState] = useState<View>(() => {
     if (viewParam === "cards" || viewParam === "table") return viewParam;
-    try {
-      const v = window.localStorage.getItem(VIEW_KEY);
-      if (v === "cards" || v === "table") return v;
-    } catch {}
     return "table";
   });
 
@@ -50,6 +46,14 @@ export function LibraryView({
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
   const [bulkExportOpen, setBulkExportOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+
+  useEffect(() => {
+    if (viewParam === "cards" || viewParam === "table") return;
+    try {
+      const v = window.localStorage.getItem(VIEW_KEY);
+      if (v === "cards" || v === "table") setViewState(v);
+    } catch {}
+  }, [viewParam]);
 
   useEffect(() => {
     try {
