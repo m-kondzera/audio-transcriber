@@ -14,6 +14,7 @@ export function TranscriptSegment({
   start,
   view,
   onSeek,
+  isActive,
 }: {
   index: number;
   original: string;
@@ -23,6 +24,7 @@ export function TranscriptSegment({
   start: number;
   view: View;
   onSeek: (sec: number) => void;
+  isActive: boolean;
 }) {
   void index;
   const copy = async (s: string) => { try { await navigator.clipboard.writeText(s); } catch {} };
@@ -33,7 +35,12 @@ export function TranscriptSegment({
   };
   return (
     <div
-      className="group flex gap-3 p-3 rounded-lg transition-colors hover:bg-[var(--surface)] cursor-pointer"
+      className={[
+        "group flex gap-3 p-3 rounded-lg transition-colors cursor-pointer",
+        isActive
+          ? "bg-[rgba(0,226,142,0.06)] border border-[rgba(0,226,142,0.4)]"
+          : "border border-transparent hover:bg-[var(--surface)]",
+      ].join(" ")}
       onClick={handleRowClick}
     >
       <button

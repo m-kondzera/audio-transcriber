@@ -29,7 +29,6 @@ export function TranscriptTab({
   currentTime: number;
   scrollContainerRef: React.RefObject<HTMLElement | null>;
 }) {
-  void currentTime;
   void scrollContainerRef;
   const [view, setView] = useState<ViewMode>("original");
   const [query, setQuery] = useState("");
@@ -52,6 +51,22 @@ export function TranscriptTab({
     }
     return m;
   }, [translation.segments]);
+
+  // Sticky-until-next: active is the last segment whose start is <= currentTime.
+  // Binary search — segments are start-sorted by construction (segments_from_words
+  // appends in word order).
+  const activeIndex = useMemo(() => {
+    if (segments.length === 0) return -1;
+    if (currentTime < segments[0].start) return -1;
+    let lo = 0;
+    let hi = segments.length - 1;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi + 1) / 2);
+      if (segments[mid].start <= currentTime) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }, [segments, currentTime]);
 
   const items: TabItem<ViewMode>[] = [
     { id: "original",   label: "Original",     sub: (sourceLang ?? "—").toUpperCase() },
@@ -106,6 +121,7 @@ export function TranscriptTab({
               start={s.start}
               view={view}
               onSeek={onSeek}
+              isActive={originalIndex === activeIndex}
             />
           );
         })}
