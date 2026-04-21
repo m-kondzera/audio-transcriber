@@ -43,12 +43,15 @@ export function Waveform({
 
   useEffect(() => {
     if (!containerRef.current) return;
+    const cs = getComputedStyle(containerRef.current);
+    const accent = cs.getPropertyValue("--accent").trim() || "#7DD3A8";
+    const fg = cs.getPropertyValue("--fg").trim() || "#F4F4F5";
     const ws = WaveSurfer.create({
       container: containerRef.current,
       height: 44,
-      waveColor: "color-mix(in srgb, var(--accent) 22%, transparent)",
-      progressColor: "var(--accent)",
-      cursorColor: "var(--fg)",
+      waveColor: `color-mix(in srgb, ${accent} 55%, transparent)`,
+      progressColor: accent,
+      cursorColor: fg,
       barWidth: 1.8,
       barRadius: 1,
       barGap: 1.2,

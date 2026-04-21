@@ -75,7 +75,7 @@ export function DetailShell({
   const onJumpToTranscript = (sec: number) => state.jumpToTab("transcript", sec);
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-h-0">
       <PlayerBar
         transcriptId={transcript.id}
         title={transcript.title}
@@ -149,7 +149,7 @@ export function DetailShell({
         onChange={state.setActiveTab}
       />
 
-      <section className="flex-1 px-6 py-8 pb-24">
+      <section className="flex-1 min-h-0 overflow-y-auto px-6 py-8 pb-24">
         {state.activeTab === "summary" ? (
           <SummaryTab
             summary={stream.bigSummary}
