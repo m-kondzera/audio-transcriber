@@ -47,16 +47,19 @@ export function LibraryToolbar({
       <button
         type="button"
         onClick={onBulkToggle}
-        className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors"
-        style={{
-          background: bulkMode
-            ? "color-mix(in srgb, var(--accent) 14%, transparent)"
-            : "var(--surface)",
-          border: bulkMode
-            ? "1px solid color-mix(in srgb, var(--accent) 30%, var(--border))"
-            : "1px solid var(--border)",
-          color: bulkMode ? "var(--accent)" : "var(--fg)",
-        }}
+        className={`flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors ${bulkMode ? "" : "bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}
+        style={
+          bulkMode
+            ? {
+                background: "color-mix(in srgb, var(--accent) 14%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--accent) 30%, var(--border))",
+                color: "var(--accent)",
+              }
+            : {
+                border: "1px solid var(--border)",
+                color: "var(--fg)",
+              }
+        }
       >
         <CheckSquare size={13} />
         Select
@@ -74,10 +77,9 @@ export function LibraryToolbar({
 
       <div className="ml-auto flex items-center gap-2">
         <div
-          className="flex items-center gap-2 px-3 h-9 rounded-lg transition-all focus-within:ring-2"
+          className="flex items-center gap-2 px-3 h-9 rounded-lg transition-all focus-within:ring-2 border border-[var(--border)] hover:border-[var(--muted)]"
           style={{
             background: "var(--surface)",
-            border: "1px solid var(--border)",
             width: 300,
             ["--tw-ring-color" as string]: "color-mix(in srgb, var(--accent) 35%, transparent)",
           } as React.CSSProperties}
@@ -115,11 +117,12 @@ function Seg({
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium transition-all"
-      style={{
-        background: active ? "var(--surface-2)" : "transparent",
-        color: active ? "var(--fg)" : "var(--muted)",
-      }}
+      className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[12.5px] font-medium transition-all ${active ? "" : "hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"}`}
+      style={
+        active
+          ? { background: "var(--surface-2)", color: "var(--fg)" }
+          : { color: "var(--muted)" }
+      }
     >
       {icon}
       {label}
@@ -140,12 +143,8 @@ function SortButton({
     <button
       type="button"
       onClick={() => onSortChange(next)}
-      className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors"
-      style={{
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
-        color: "var(--fg)",
-      }}
+      className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors bg-[var(--surface)] hover:bg-[var(--surface-2)] border border-[var(--border)]"
+      style={{ color: "var(--fg)" }}
     >
       <ArrowUpDown size={13} style={{ color: "var(--muted)" }} />
       {label}
