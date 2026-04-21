@@ -53,11 +53,33 @@ export function TranscriptTab({
     if (next !== "original") translation.ensureSegments().catch(() => {});
   };
 
-  const filtered = useMemo(() => {
-    if (!query) return segments;
+  // Highlight-only search: every match is { segmentIndex, start, length }.
+  const allMatches = useMemo(() => {
+    const out: Array<{ segmentIndex: number; start: number; length: number }> = [];
     const q = query.toLowerCase();
-    return segments.filter((s) => s.text.toLowerCase().includes(q));
+    if (!q) return out;
+    segments.forEach((s, i) => {
+      const hay = s.text.toLowerCase();
+      let from = 0;
+      while (from <= hay.length - q.length) {
+        const at = hay.indexOf(q, from);
+        if (at < 0) break;
+        out.push({ segmentIndex: i, start: at, length: q.length });
+        from = at + q.length;
+      }
+    });
+    return out;
   }, [segments, query]);
+
+  const matchesBySegment = useMemo(() => {
+    const m = new Map<number, Array<{ start: number; length: number }>>();
+    for (const hit of allMatches) {
+      const arr = m.get(hit.segmentIndex) ?? [];
+      arr.push({ start: hit.start, length: hit.length });
+      m.set(hit.segmentIndex, arr);
+    }
+    return m;
+  }, [allMatches]);
 
   const translatedByIndex = useMemo(() => {
     const m = new Map<number, TranslatedSegment>();
@@ -131,8 +153,8 @@ export function TranscriptTab({
         <SearchBar
           query={query}
           onQueryChange={setQuery}
-          matchCount={0}
-          activeMatchIndex={-1}
+          matchCount={allMatches.length}
+          activeMatchIndex={allMatches.length > 0 ? 0 : -1}
           onPrev={() => {}}
           onNext={() => {}}
         />
@@ -151,9 +173,9 @@ export function TranscriptTab({
       ) : null}
 
       <div className="space-y-1">
-        {filtered.map((s) => {
-          const originalIndex = segments.indexOf(s);
+        {segments.map((s, originalIndex) => {
           const t = translatedByIndex.get(originalIndex);
+          const segMatches = matchesBySegment.get(originalIndex) ?? [];
           return (
             <div
               key={`${originalIndex}-${s.start}`}
@@ -169,6 +191,7 @@ export function TranscriptTab({
                 view={view}
                 onSeek={onSeek}
                 isActive={originalIndex === activeIndex}
+                matches={segMatches.map((m) => ({ ...m, isActiveMatch: false }))}
               />
             </div>
           );
