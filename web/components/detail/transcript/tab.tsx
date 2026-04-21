@@ -1,7 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
@@ -30,7 +30,6 @@ export function TranscriptTab({
   currentTime: number;
   scrollContainerRef: React.RefObject<HTMLElement | null>;
 }) {
-  void scrollContainerRef;
   const [view, setView] = useState<ViewMode>("original");
   const [query, setQuery] = useState("");
   const [autoscroll, setAutoscroll] = useState<boolean>(false);
@@ -84,6 +83,19 @@ export function TranscriptTab({
     return lo;
   }, [segments, currentTime]);
 
+  const segmentRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const suppressScrollUntilRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!autoscroll || activeIndex < 0) return;
+    const container = scrollContainerRef.current;
+    const el = segmentRefs.current[activeIndex];
+    if (!container || !el) return;
+    const target = el.offsetTop - container.clientHeight / 3;
+    suppressScrollUntilRef.current = Date.now() + 200;
+    container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+  }, [activeIndex, autoscroll, scrollContainerRef]);
+
   const items: TabItem<ViewMode>[] = [
     { id: "original",   label: "Original",     sub: (sourceLang ?? "—").toUpperCase() },
     { id: "translated", label: "Translation",  sub: targetLang.toUpperCase() },
@@ -128,18 +140,22 @@ export function TranscriptTab({
           const originalIndex = segments.indexOf(s);
           const t = translatedByIndex.get(originalIndex);
           return (
-            <TranscriptSegment
+            <div
               key={`${originalIndex}-${s.start}`}
-              index={originalIndex}
-              original={s.text}
-              translated={t?.text ?? null}
-              translatedFailed={!!t?.failed}
-              speaker={s.speaker ?? null}
-              start={s.start}
-              view={view}
-              onSeek={onSeek}
-              isActive={originalIndex === activeIndex}
-            />
+              ref={(el) => { segmentRefs.current[originalIndex] = el; }}
+            >
+              <TranscriptSegment
+                index={originalIndex}
+                original={s.text}
+                translated={t?.text ?? null}
+                translatedFailed={!!t?.failed}
+                speaker={s.speaker ?? null}
+                start={s.start}
+                view={view}
+                onSeek={onSeek}
+                isActive={originalIndex === activeIndex}
+              />
+            </div>
           );
         })}
       </div>
