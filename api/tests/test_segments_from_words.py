@@ -46,3 +46,17 @@ def test_segment_carries_words():
     segs = segments_from_words(words)
     assert [x.word for x in segs[0].words] == ["Hi."]
     assert [x.word for x in segs[1].words] == ["Yes."]
+
+
+def test_standalone_punctuation_tokens_are_glued():
+    # Parakeet ships punctuation as separate WordInfo tokens. The segment
+    # text should read cleanly after joining.
+    words = [
+        w(0.0, 0.2, "hello"),
+        w(0.2, 0.25, ","),
+        w(0.3, 0.5, "world"),
+        w(0.5, 0.55, "."),
+    ]
+    segs = segments_from_words(words)
+    assert len(segs) == 1
+    assert segs[0].text == "hello, world."
