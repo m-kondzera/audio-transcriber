@@ -13,7 +13,14 @@ import riva.client
 from riva.client import ASRService, AudioEncoding, Auth, RecognitionConfig
 
 from .. import settings
-from .base import ASRBackend, Segment, TranscriptionResult, Word
+from .base import (
+    ASRBackend,
+    Segment,
+    TranscriptionResult,
+    Word,
+    _LEADING_PUNCT_RE,
+    _TRAILING_PUNCT_RE,
+)
 
 
 WHISPER_FUNCTION_ID = "b702f636-f60c-4a3d-a6f4-f3568c13bd7d"
@@ -129,6 +136,8 @@ class WhisperBackend:
                 w.end += offset_sec
 
         text = " ".join(p.strip() for p in text_parts if p.strip()).strip()
+        text = _TRAILING_PUNCT_RE.sub(r"\1", text)
+        text = _LEADING_PUNCT_RE.sub(r"\1", text)
 
         # Whisper NIM: no word timestamps in practice — one chunk = one segment.
         if all_words:
