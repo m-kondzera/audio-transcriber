@@ -49,12 +49,16 @@ export function LibraryToolbar({
         onClick={onBulkToggle}
         className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-[12.5px] font-medium transition-colors"
         style={{
-          background: bulkMode ? "var(--surface-2)" : "var(--surface)",
-          border: "1px solid var(--border)",
-          color: "var(--fg)",
+          background: bulkMode
+            ? "color-mix(in srgb, var(--accent) 14%, transparent)"
+            : "var(--surface)",
+          border: bulkMode
+            ? "1px solid color-mix(in srgb, var(--accent) 30%, var(--border))"
+            : "1px solid var(--border)",
+          color: bulkMode ? "var(--accent)" : "var(--fg)",
         }}
       >
-        <CheckSquare size={13} style={{ color: "var(--muted)" }} />
+        <CheckSquare size={13} />
         Select
       </button>
 
