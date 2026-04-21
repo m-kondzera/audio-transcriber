@@ -14,7 +14,15 @@ from riva.client import ASRService, AudioEncoding, Auth, RecognitionConfig
 from riva.client.proto.riva_asr_pb2 import SpeakerDiarizationConfig
 
 from .. import settings
-from .base import ASRBackend, Segment, TranscriptionResult, Word, segments_from_words
+from .base import (
+    ASRBackend,
+    Segment,
+    TranscriptionResult,
+    Word,
+    _LEADING_PUNCT_RE,
+    _TRAILING_PUNCT_RE,
+    segments_from_words,
+)
 
 
 PARAKEET_FUNCTION_ID = "71203149-d3b7-4460-8231-1be2543a1fca"
@@ -158,6 +166,8 @@ class ParakeetBackend:
                 w.end += offset_sec
 
         text = " ".join(p.strip() for p in text_parts if p.strip()).strip()
+        text = _TRAILING_PUNCT_RE.sub(r"\1", text)
+        text = _LEADING_PUNCT_RE.sub(r"\1", text)
         segments = segments_from_words(all_words) if all_words else (
             [Segment(start=offset_sec, end=offset_sec + duration, text=text)] if text else []
         )
