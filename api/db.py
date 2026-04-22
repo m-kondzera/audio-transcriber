@@ -162,7 +162,12 @@ def mark_failed(id: str, error: str) -> None:
 
 
 def list_pending() -> list[str]:
-    sql = 'SELECT id FROM "Transcript" WHERE status=%s'
+    # createdAt ASC so the sweeper re-enqueues in submission order — matters
+    # after a long outage where dozens of pending rows pile up.
+    sql = (
+        'SELECT id FROM "Transcript" '
+        'WHERE status=%s ORDER BY "createdAt" ASC'
+    )
     with _conn() as conn, conn.cursor() as cur:
         cur.execute(sql, ("pending",))
         return [r[0] for r in cur.fetchall()]
@@ -261,6 +266,16 @@ def upsert_translation(
     tldr_long: str | None,
     key_point_titles: dict[int, str] | None,
 ) -> None:
+    """Insert or update a Translation row.
+
+    The first upsert for a given (transcript_id, target_lang, provider) triple
+    must pass ``segments`` — Prisma's ``Translation.segmentsJson`` is NOT NULL.
+    Subsequent upserts (e.g., insights-only follow-up) may pass ``segments=None``;
+    the ``COALESCE(EXCLUDED.segmentsJson, "Translation"."segmentsJson")`` clause
+    preserves the existing value. Callers that rely on this contract should
+    write segments first, then any insight-only follow-ups — matching the
+    pipeline's ``_emit_translation`` order.
+    """
     sql = (
         'INSERT INTO "Translation" '
         '  (id, "transcriptId", "targetLang", provider, "sourceLang", '

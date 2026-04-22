@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import threading
 
+import psycopg
 import pytest
 
 from api import db
@@ -86,8 +88,6 @@ def test_mark_stage(db_url, tx_id):
 
 @requires_db
 def test_write_result(db_url, tx_id):
-    import json as _json
-    import psycopg as _psycopg
 
     db.init_pool(db_url)
     upsert_user(db_url)
@@ -105,7 +105,7 @@ def test_write_result(db_url, tx_id):
         )
         row = fetch_transcript(db_url, tx_id)
         assert row["audioPath"] == "audio/test.wav"
-        with _psycopg.connect(db_url) as c, c.cursor() as cur:
+        with psycopg.connect(db_url) as c, c.cursor() as cur:
             cur.execute(
                 'SELECT language, "durationSec", segments, text, "asrModel" '
                 'FROM "Transcript" WHERE id=%s', (tx_id,),
@@ -113,7 +113,7 @@ def test_write_result(db_url, tx_id):
             lang, dur, seg_json, text, model = cur.fetchone()
         assert lang == "en"
         assert dur == 12.5
-        assert _json.loads(seg_json) == segs
+        assert json.loads(seg_json) == segs
         assert text == "hi"
         assert model == "whisper-large-v3"
     finally:
@@ -122,14 +122,13 @@ def test_write_result(db_url, tx_id):
 
 @requires_db
 def test_mark_asr_fallback_sets_model_and_flag(db_url, tx_id):
-    import psycopg as _psycopg
 
     db.init_pool(db_url)
     upsert_user(db_url)
     insert_transcript(db_url, id=tx_id, status="processing")
     try:
         db.mark_asr_fallback(tx_id, to_model="whisper-large-v3")
-        with _psycopg.connect(db_url) as c, c.cursor() as cur:
+        with psycopg.connect(db_url) as c, c.cursor() as cur:
             cur.execute(
                 'SELECT "asrModel", "asrFallback" FROM "Transcript" WHERE id=%s',
                 (tx_id,),
@@ -143,7 +142,6 @@ def test_mark_asr_fallback_sets_model_and_flag(db_url, tx_id):
 
 @requires_db
 def test_write_insight_big_summary_uses_json_column(db_url, tx_id):
-    import psycopg as _psycopg
 
     db.init_pool(db_url)
     upsert_user(db_url)
@@ -151,7 +149,7 @@ def test_write_insight_big_summary_uses_json_column(db_url, tx_id):
     try:
         data = {"tldr": "ok", "key_points": [{"title": "A"}], "actions": [], "questions": []}
         db.write_insight(tx_id, kind="big_summary", data=data)
-        with _psycopg.connect(db_url) as c, c.cursor() as cur:
+        with psycopg.connect(db_url) as c, c.cursor() as cur:
             cur.execute(
                 'SELECT "summaryJson" FROM "Transcript" WHERE id=%s', (tx_id,),
             )
@@ -167,8 +165,6 @@ def test_write_insight_big_summary_uses_json_column(db_url, tx_id):
 
 @requires_db
 def test_write_insight_chapters_uses_string_column(db_url, tx_id):
-    import json as _json
-    import psycopg as _psycopg
 
     db.init_pool(db_url)
     upsert_user(db_url)
@@ -176,14 +172,14 @@ def test_write_insight_chapters_uses_string_column(db_url, tx_id):
     try:
         chapters = [{"title": "Intro", "startSec": 0}]
         db.write_insight(tx_id, kind="chapters", data=chapters)
-        with _psycopg.connect(db_url) as c, c.cursor() as cur:
+        with psycopg.connect(db_url) as c, c.cursor() as cur:
             cur.execute(
                 'SELECT chapters FROM "Transcript" WHERE id=%s', (tx_id,),
             )
             (stored,) = cur.fetchone()
         # chapters column is Prisma String? — psycopg returns a str; we decode.
         assert isinstance(stored, str)
-        assert _json.loads(stored) == chapters
+        assert json.loads(stored) == chapters
     finally:
         delete_transcript(db_url, tx_id)
 
@@ -252,7 +248,6 @@ def test_writes_are_noop_on_missing_row(db_url):
 @requires_db
 def test_list_pending_returns_ids(db_url):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, upsert_user
     upsert_user(db_url)
     ids = [f"test-pending-{i}" for i in range(3)]
     for i in ids:
@@ -268,7 +263,6 @@ def test_list_pending_returns_ids(db_url):
 @requires_db
 def test_list_stuck_returns_only_stale_processing(db_url, tx_id):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, upsert_user
     upsert_user(db_url)
     stale_id = f"test-stale-{tx_id}"
     fresh_id = f"test-fresh-{tx_id}"
@@ -286,7 +280,6 @@ def test_list_stuck_returns_only_stale_processing(db_url, tx_id):
 @requires_db
 def test_reset_stuck_returns_ids_and_flips_status(db_url, tx_id):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, fetch_transcript, upsert_user
     upsert_user(db_url)
     stale_id = f"test-reset-{tx_id}"
     insert_transcript(db_url, id=stale_id, status="processing", updated_minus_seconds=600)
@@ -301,7 +294,6 @@ def test_reset_stuck_returns_ids_and_flips_status(db_url, tx_id):
 @requires_db
 def test_fetch_job_returns_transcript_and_prefs(db_url, tx_id):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, upsert_user
     upsert_user(db_url, id="local-dev", preferences={"defaultTranslationTarget": "en"})
     insert_transcript(db_url, id=tx_id, status="pending")
     try:
@@ -316,7 +308,6 @@ def test_fetch_job_returns_transcript_and_prefs(db_url, tx_id):
 @requires_db
 def test_fetch_job_defaults_to_en_when_pref_missing(db_url, tx_id):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, upsert_user
     upsert_user(db_url, id="local-dev", preferences=None)
     insert_transcript(db_url, id=tx_id, status="pending")
     try:
@@ -335,7 +326,6 @@ def test_fetch_job_returns_none_for_missing(db_url):
 @requires_db
 def test_fetch_error_and_snapshot(db_url, tx_id):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, upsert_user
     upsert_user(db_url)
     insert_transcript(db_url, id=tx_id, status="processing")
     try:
@@ -358,7 +348,6 @@ def test_fetch_snapshot_returns_none_for_missing(db_url):
 @requires_db
 def test_upsert_translation_insert_then_update(db_url, tx_id):
     db.init_pool(db_url)
-    from .db_helpers import insert_transcript, delete_transcript, upsert_user
     upsert_user(db_url)
     insert_transcript(db_url, id=tx_id, status="done")
     try:
@@ -378,8 +367,7 @@ def test_upsert_translation_insert_then_update(db_url, tx_id):
             segments=[{"id": 0, "text": "hello"}],
             tldr_short="short", tldr_long="long", key_point_titles={0: "A"},
         )
-        import psycopg as _psycopg
-        with _psycopg.connect(db_url) as conn, conn.cursor() as cur:
+        with psycopg.connect(db_url) as conn, conn.cursor() as cur:
             cur.execute(
                 'SELECT "tldrShort", "tldrLong", "segmentsJson" '
                 'FROM "Translation" WHERE "transcriptId"=%s AND "targetLang"=%s',
@@ -389,5 +377,31 @@ def test_upsert_translation_insert_then_update(db_url, tx_id):
             assert row[0] == "short"
             assert row[1] == "long"
             assert row[2][0]["text"] == "hello"
+    finally:
+        delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_upsert_translation_first_insert_requires_segments(db_url, tx_id):
+    """Translation.segmentsJson is NOT NULL, so the first upsert for a
+    (transcript_id, target_lang, provider) triple must include segments.
+    Callers that try insights-only first trigger a NotNullViolation — this
+    test documents the invariant so a future caller-ordering regression gets
+    caught loudly."""
+    db.init_pool(db_url)
+    upsert_user(db_url)
+    insert_transcript(db_url, id=tx_id, status="done")
+    try:
+        with pytest.raises(psycopg.errors.NotNullViolation):
+            db.upsert_translation(
+                transcript_id=tx_id,
+                target_lang="en",
+                provider="llm",
+                source_lang="ru",
+                segments=None,  # no prior row → NOT NULL violation on INSERT
+                tldr_short="only-insights",
+                tldr_long=None,
+                key_point_titles=None,
+            )
     finally:
         delete_transcript(db_url, tx_id)
