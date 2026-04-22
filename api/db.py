@@ -8,12 +8,15 @@ that already exist there.
 from __future__ import annotations
 
 import os
+import threading
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Iterator
 
+import psycopg
 from psycopg_pool import ConnectionPool
 
 _pool: ConnectionPool | None = None
+_pool_lock = threading.Lock()
 
 
 def init_pool(url: str | None = None, *, max_size: int = 10) -> None:
@@ -21,24 +24,32 @@ def init_pool(url: str | None = None, *, max_size: int = 10) -> None:
     conninfo = url or os.getenv("DATABASE_URL")
     if not conninfo:
         raise RuntimeError("DATABASE_URL is not set")
-    if _pool is not None:
-        return
-    _pool = ConnectionPool(conninfo=conninfo, max_size=max_size, open=True)
+    with _pool_lock:
+        if _pool is not None:
+            return
+        _pool = ConnectionPool(conninfo=conninfo, max_size=max_size, open=True)
 
 
 def close_pool() -> None:
     global _pool
-    if _pool is not None:
-        _pool.close()
-        _pool = None
+    with _pool_lock:
+        if _pool is None:
+            return
+        pool, _pool = _pool, None
+    pool.close()
 
 
 @contextmanager
-def _conn() -> Iterator[Any]:
-    if _pool is None:
+def _conn() -> Iterator[psycopg.Connection]:
+    with _pool_lock:
+        pool = _pool
+    if pool is None:
         init_pool()
-    assert _pool is not None
-    with _pool.connection() as conn:
+        with _pool_lock:
+            pool = _pool
+    if pool is None:
+        raise RuntimeError("DATABASE_URL is not set")
+    with pool.connection() as conn:
         yield conn
 
 
