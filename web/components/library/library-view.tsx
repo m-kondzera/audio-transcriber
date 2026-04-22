@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { AudioLines } from "lucide-react";
 import { LibraryHeader } from "./library-header";
@@ -76,6 +76,38 @@ export function LibraryView({
     try { window.localStorage.setItem(SORT_KEY, s); } catch {}
   };
 
+  const qDebounceRef = useRef<number | null>(null);
+  const syncQueryToUrl = useCallback((value: string) => {
+    const sp = new URLSearchParams(searchParams.toString());
+    if (value) sp.set("q", value);
+    else sp.delete("q");
+    const qs = sp.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+  const changeQuery = useCallback((v: string) => {
+    setQuery(v);
+    if (qDebounceRef.current !== null) window.clearTimeout(qDebounceRef.current);
+    qDebounceRef.current = window.setTimeout(() => syncQueryToUrl(v), 300);
+  }, [syncQueryToUrl]);
+  const commitQuery = useCallback(() => {
+    if (qDebounceRef.current !== null) {
+      window.clearTimeout(qDebounceRef.current);
+      qDebounceRef.current = null;
+    }
+    syncQueryToUrl(query);
+  }, [query, syncQueryToUrl]);
+  const clearQuery = useCallback(() => {
+    if (qDebounceRef.current !== null) {
+      window.clearTimeout(qDebounceRef.current);
+      qDebounceRef.current = null;
+    }
+    setQuery("");
+    syncQueryToUrl("");
+  }, [syncQueryToUrl]);
+  useEffect(() => () => {
+    if (qDebounceRef.current !== null) window.clearTimeout(qDebounceRef.current);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     fetch("/api/folders")
@@ -130,7 +162,9 @@ export function LibraryView({
 
       <LibraryToolbar
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={changeQuery}
+        onQuerySubmit={commitQuery}
+        onQueryClear={clearQuery}
         view={view}
         onViewChange={changeView}
         sort={sort}

@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 import traceback
 from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import audio, asr, settings, storage, youtube
@@ -72,6 +73,34 @@ class YoutubeBody(BaseModel):
     translate: bool = False
     diarize: bool = False
     asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
+
+
+class AudioRestoreBody(BaseModel):
+    transcript_id: str
+    youtube_url: str
+
+
+def _upload_audio_with_retries(wav_path: Path, transcript_id: str) -> Exception | None:
+    """Upload the normalized WAV to R2 with bounded retries.
+
+    R2 uploads occasionally fail transiently (network blips, credential
+    refresh races). A handful of retries with backoff converts routine
+    flakiness into a success; only persistent failures fall through.
+
+    Returns ``None`` on success, or the last exception on failure.
+    """
+    last: Exception | None = None
+    for attempt in range(3):
+        try:
+            storage.upload_file(
+                wav_path, storage.audio_key(transcript_id), content_type="audio/wav"
+            )
+            return None
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if attempt < 2:
+                time.sleep(0.5 * (2**attempt))
+    return last
 
 
 class RunBody(BaseModel):
@@ -357,15 +386,18 @@ def _pipeline_stream(
                 yield _sse({"type": "progress", "stage": "diarize", "pct": 100})
 
             # 5) Upload normalized WAV to R2 so the web app can stream it
-            #    back for playback.
-            try:
-                storage.upload_file(
-                    wav_path, storage.audio_key(transcript_id), content_type="audio/wav"
-                )
-            except Exception as exc:  # noqa: BLE001
-                # Non-fatal: transcript already produced, user just loses playback.
-                traceback.print_exc()
-                print(f"[pipeline] WAV upload failed for {transcript_id}: {exc}")
+            #    back for playback. Retry transient errors; if it still fails,
+            #    emit a warning so the frontend can surface the lost-playback
+            #    state without the user having to click play first.
+            upload_err = _upload_audio_with_retries(wav_path, transcript_id)
+            if upload_err is not None:
+                traceback.print_exception(upload_err)
+                print(f"[pipeline] WAV upload failed for {transcript_id}: {upload_err}")
+                yield _sse({
+                    "type": "warning",
+                    "kind": "audio_upload_failed",
+                    "message": str(upload_err),
+                })
 
             # 6) Emit result + insights.
             text = " ".join(s.text for s in segments if s.text).strip()
@@ -417,6 +449,33 @@ def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
         ),
         media_type="text/event-stream",
     )
+
+
+@app.post("/audio/restore")
+def audio_restore(body: AudioRestoreBody) -> JSONResponse:
+    """Re-download a YouTube source, normalize it, and upload the WAV to R2.
+
+    Used to recover transcripts whose pipeline completed with segments but
+    whose WAV upload silently failed (the now-obsolete non-fatal upload
+    path). Skips transcription/insights — those are already persisted.
+    """
+    tmp = tempfile.TemporaryDirectory(prefix=f"audiotx_restore_{body.transcript_id}_")
+    try:
+        tmp_dir = Path(tmp.name)
+        source_path, _title, _duration = youtube.download(
+            body.youtube_url, body.transcript_id, tmp_dir
+        )
+        wav_path = tmp_dir / f"{body.transcript_id}.wav"
+        audio.normalize_to_wav(source_path, wav_path)
+        err = _upload_audio_with_retries(wav_path, body.transcript_id)
+        if err is not None:
+            raise err
+        return JSONResponse({"ok": True})
+    except Exception as exc:  # noqa: BLE001
+        traceback.print_exc()
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    finally:
+        tmp.cleanup()
 
 
 @app.post("/insights/{kind}")

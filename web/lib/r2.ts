@@ -2,6 +2,7 @@ import {
   S3Client,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -54,6 +55,17 @@ export async function presignGet(key: string, expiresIn = 3600): Promise<string>
     new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }),
     { expiresIn },
   );
+}
+
+export async function headObject(key: string): Promise<boolean> {
+  try {
+    await r2.send(new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }));
+    return true;
+  } catch (err) {
+    const name = (err as { name?: string } | null)?.name;
+    if (name === "NotFound" || name === "NoSuchKey") return false;
+    throw err;
+  }
 }
 
 export async function deleteObject(key: string | null | undefined): Promise<void> {

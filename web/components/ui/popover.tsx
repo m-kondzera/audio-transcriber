@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 type PopoverProps = {
   trigger: (opts: { open: boolean; toggle: () => void }) => React.ReactNode;
@@ -11,46 +12,70 @@ type PopoverProps = {
 
 export function Popover({ trigger, content, placement = "bottom-end" }: PopoverProps) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  // Click-outside to close.
+  const calcPosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const r = triggerRef.current.getBoundingClientRect();
+    const s: React.CSSProperties = { position: "fixed" };
+    if (placement === "bottom-start" || placement === "bottom-end") {
+      s.top = r.bottom + 6;
+    } else {
+      s.bottom = window.innerHeight - r.top + 6;
+    }
+    if (placement === "bottom-start" || placement === "top-start") {
+      s.left = r.left;
+    } else {
+      s.right = window.innerWidth - r.right;
+    }
+    setPanelStyle(s);
+  }, [placement]);
+
   useEffect(() => {
     if (!open) return;
+    calcPosition();
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (
+        triggerRef.current?.contains(e.target as Node) ||
+        panelRef.current?.contains(e.target as Node)
+      ) return;
+      setOpen(false);
     };
     const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onEsc);
+    window.addEventListener("scroll", calcPosition, true);
+    window.addEventListener("resize", calcPosition);
     return () => {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onEsc);
+      window.removeEventListener("scroll", calcPosition, true);
+      window.removeEventListener("resize", calcPosition);
     };
-  }, [open]);
+  }, [open, calcPosition]);
 
-  const pos: React.CSSProperties =
-    placement === "bottom-end" ? { right: 0, top: "100%", marginTop: 6 } :
-    placement === "bottom-start" ? { left: 0, top: "100%", marginTop: 6 } :
-    placement === "top-end" ? { right: 0, bottom: "100%", marginBottom: 6 } :
-    { left: 0, bottom: "100%", marginBottom: 6 };
+  const panel = open ? (
+    <div
+      ref={panelRef}
+      className="z-[9999] animate-in"
+      style={{
+        ...panelStyle,
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: 12,
+        boxShadow: "0 16px 40px rgba(0,0,0,0.4)",
+      }}
+    >
+      {content({ close: () => setOpen(false) })}
+    </div>
+  ) : null;
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={triggerRef} className="relative inline-block">
       {trigger({ open, toggle: () => setOpen((v) => !v) })}
-      {open ? (
-        <div
-          className="absolute z-40 animate-in"
-          style={{
-            ...pos,
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 12,
-            boxShadow: "0 16px 40px rgba(0,0,0,0.4)",
-          }}
-        >
-          {content({ close: () => setOpen(false) })}
-        </div>
-      ) : null}
+      {typeof window !== "undefined" && createPortal(panel, document.body)}
     </div>
   );
 }

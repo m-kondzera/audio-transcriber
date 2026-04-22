@@ -19,7 +19,7 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
-      className="relative h-5 w-9 rounded-full transition-colors shrink-0 disabled:opacity-40"
+      className="relative h-5 w-9 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
       style={{
         background: checked ? "var(--accent)" : "var(--surface-2)",
         border: "1px solid var(--border)",

@@ -24,15 +24,17 @@ export function AccentPicker() {
           />
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => { patch({ accent: "mint" }).catch(() => {}); }}
-        className="text-[11.5px] flex items-center gap-1 hover:underline"
-        style={{ color: "var(--muted)" }}
-      >
-        <RotateCcw size={10} />
-        Reset to default (Mint)
-      </button>
+      {prefs.accent !== "mint" && (
+        <button
+          type="button"
+          onClick={() => { patch({ accent: "mint" }).catch(() => {}); }}
+          className="text-[11.5px] flex items-center gap-1 hover:underline cursor-pointer"
+          style={{ color: "var(--muted)" }}
+        >
+          <RotateCcw size={10} />
+          Reset to default (Mint)
+        </button>
+      )}
     </div>
   );
 }
@@ -56,18 +58,20 @@ function AccentRadio({
     <button
       type="button"
       onClick={onClick}
-      className={`text-left p-3 rounded-xl transition-all relative ${active ? "" : "hover:border-[var(--muted)]"}`}
-      style={{
-        background: active
-          ? "color-mix(in srgb, var(--accent) 8%, var(--surface))"
-          : "var(--surface)",
-        border: active
-          ? "1px solid color-mix(in srgb, var(--accent) 55%, transparent)"
-          : "1px solid var(--border)",
-        boxShadow: active
-          ? "0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)"
-          : "none",
-      }}
+      className={`text-left p-3 rounded-xl transition-all relative cursor-pointer border ${
+        active
+          ? ""
+          : "bg-[var(--surface)] border-[var(--border)] hover:bg-[var(--surface-2)] hover:border-[var(--muted)]"
+      }`}
+      style={
+        active
+          ? {
+              background: "color-mix(in srgb, var(--accent) 8%, var(--surface))",
+              borderColor: "color-mix(in srgb, var(--accent) 55%, transparent)",
+              boxShadow: "0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)",
+            }
+          : undefined
+      }
     >
       <div className="flex items-center gap-2.5">
         <div className="relative">

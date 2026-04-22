@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Info, Play, X, Plus } from "lucide-react";
+import { Play, X, Plus } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { SourceTabs } from "./source-tabs";
 import { DropZone } from "./drop-zone";
@@ -204,19 +204,14 @@ export function NewModal({
 
       {/* Footer */}
       <div
-        className="px-6 py-4 flex items-center gap-3"
+        className="px-6 py-4 flex items-center justify-end gap-3"
         style={{
           borderTop: "1px solid var(--border)",
           background: "color-mix(in srgb, var(--surface-2) 40%, transparent)",
         }}
       >
-        <div className="text-[11.5px]" style={{ color: "var(--muted)" }}>
-          <Info size={12} style={{ marginRight: 4, marginBottom: -1 }} />
-          Est. {mode === "upload" ? "1–2 min" : "3–5 min"} for a 10-min clip
-        </div>
-        <div className="flex-1" />
         {error ? (
-          <span className="text-[12px]" style={{ color: "var(--danger)" }}>{error}</span>
+          <span className="mr-auto text-[12px]" style={{ color: "var(--danger)" }}>{error}</span>
         ) : null}
         <button
           type="button"

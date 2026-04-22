@@ -1,7 +1,7 @@
 // web/components/library/library-toolbar.tsx
 "use client";
 
-import { ArrowUpDown, CheckSquare, ChevronDown, LayoutGrid, Plus, Search, Table2 } from "lucide-react";
+import { ArrowUpDown, CheckSquare, ChevronDown, LayoutGrid, Plus, Search, Table2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 type View = "cards" | "table";
@@ -10,6 +10,8 @@ type Sort = "recent" | "duration";
 export function LibraryToolbar({
   query,
   onQueryChange,
+  onQuerySubmit,
+  onQueryClear,
   view,
   onViewChange,
   sort,
@@ -20,6 +22,8 @@ export function LibraryToolbar({
 }: {
   query: string;
   onQueryChange: (v: string) => void;
+  onQuerySubmit?: () => void;
+  onQueryClear?: () => void;
   view: View;
   onViewChange: (v: View) => void;
   sort: Sort;
@@ -89,11 +93,36 @@ export function LibraryToolbar({
             ref={inputRef}
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                onQuerySubmit?.();
+              } else if (e.key === "Escape" && query) {
+                e.preventDefault();
+                onQueryClear?.();
+              }
+            }}
             placeholder="Search transcripts…"
             className="flex-1 min-w-0 bg-transparent outline-none text-[12.5px]"
             style={{ color: "var(--fg)" }}
           />
-          <span className="kbd">⌘K</span>
+          {query ? (
+            <button
+              type="button"
+              onClick={() => {
+                onQueryClear?.();
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear search"
+              title="Clear"
+              className="flex h-5 w-5 items-center justify-center rounded-md transition-colors hover:bg-[var(--surface-2)]"
+              style={{ color: "var(--muted)" }}
+            >
+              <X size={13} />
+            </button>
+          ) : (
+            <span className="kbd">⌘K</span>
+          )}
         </div>
 
         <NewButton onClick={onNew} />

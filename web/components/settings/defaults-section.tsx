@@ -45,15 +45,21 @@ export function DefaultsSection() {
                   if (disabled) return;
                   void patch({ defaultAsrModel: m.id as PrefsAsrModelId });
                 }}
-                className={`text-left p-2.5 rounded-lg transition-all disabled:opacity-55 disabled:cursor-not-allowed ${active || disabled ? "" : "hover:border-[var(--muted)]"}`}
-                style={{
-                  background: active
-                    ? "color-mix(in srgb, var(--accent) 10%, var(--surface))"
-                    : "var(--surface)",
-                  border: active
-                    ? "1px solid color-mix(in srgb, var(--accent) 50%, transparent)"
-                    : "1px solid var(--border)",
-                }}
+                className={`text-left p-2.5 rounded-lg transition-all cursor-pointer border disabled:opacity-55 disabled:cursor-not-allowed ${
+                  active
+                    ? ""
+                    : disabled
+                    ? "bg-[var(--surface)] border-[var(--border)]"
+                    : "bg-[var(--surface)] border-[var(--border)] hover:bg-[var(--surface-2)] hover:border-[var(--muted)]"
+                }`}
+                style={
+                  active
+                    ? {
+                        background: "color-mix(in srgb, var(--accent) 10%, var(--surface))",
+                        borderColor: "color-mix(in srgb, var(--accent) 50%, transparent)",
+                      }
+                    : undefined
+                }
               >
                 <div className="text-[12px] font-semibold" style={{ color: "var(--fg)" }}>
                   {m.short}
@@ -74,7 +80,7 @@ export function DefaultsSection() {
         <select
           value={prefs.defaultLanguage}
           onChange={(e) => { void patch({ defaultLanguage: e.target.value }); }}
-          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors"
+          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors cursor-pointer"
           style={{
             background: "var(--surface)",
             color: "var(--fg)",
@@ -116,7 +122,7 @@ export function DefaultsSection() {
         <select
           value={prefs.translationProvider}
           onChange={(e) => { void patch({ translationProvider: e.target.value as "llm" }); }}
-          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors"
+          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors cursor-pointer"
           style={{
             background: "var(--surface)",
             color: "var(--fg)",

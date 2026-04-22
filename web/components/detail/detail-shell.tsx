@@ -52,6 +52,8 @@ export function DetailShell({
     diarize: boolean;
     asrModel: string;
     folderId: string | null;
+    sourceType: string;
+    sourceUrl: string | null;
   };
   initial: Parameters<typeof useTranscriptionStream>[0]["initial"];
   translations: Translation[];
@@ -90,6 +92,8 @@ export function DetailShell({
         waveRef={state.waveRef}
         src={`/api/transcriptions/${transcript.id}/audio`}
         folderId={transcript.folderId}
+        sourceType={transcript.sourceType}
+        sourceUrl={transcript.sourceUrl}
         onTogglePlay={() => {
           const ref = state.waveRef.current;
           if (!ref) return;
