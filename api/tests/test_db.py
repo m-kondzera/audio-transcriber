@@ -68,3 +68,77 @@ def test_claim_pending_returns_false_for_non_pending_row(db_url, tx_id):
         assert db.claim_pending(tx_id) is False
     finally:
         delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_mark_stage(db_url, tx_id):
+    db.init_pool(db_url)
+    upsert_user(db_url)
+    insert_transcript(db_url, id=tx_id, status="processing")
+    try:
+        db.mark_stage(tx_id, stage="transcribe", progress=20)
+        row = fetch_transcript(db_url, tx_id)
+        assert row["stage"] == "transcribe"
+        assert row["progress"] == 20
+    finally:
+        delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_write_result(db_url, tx_id):
+    db.init_pool(db_url)
+    upsert_user(db_url)
+    insert_transcript(db_url, id=tx_id, status="processing")
+    try:
+        db.write_result(
+            tx_id,
+            language="en",
+            duration_sec=12.5,
+            segments=[{"start": 0, "end": 1, "text": "hi"}],
+            text="hi",
+            audio_path="audio/test.wav",
+            asr_model="whisper-large-v3",
+        )
+        row = fetch_transcript(db_url, tx_id)
+        assert row["audioPath"] == "audio/test.wav"
+    finally:
+        delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_mark_done(db_url, tx_id):
+    db.init_pool(db_url)
+    upsert_user(db_url)
+    insert_transcript(db_url, id=tx_id, status="processing")
+    try:
+        db.mark_done(tx_id)
+        row = fetch_transcript(db_url, tx_id)
+        assert row["status"] == "done"
+        assert row["progress"] == 100
+        assert row["stage"] == "done"
+    finally:
+        delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_mark_failed(db_url, tx_id):
+    db.init_pool(db_url)
+    upsert_user(db_url)
+    insert_transcript(db_url, id=tx_id, status="processing")
+    try:
+        db.mark_failed(tx_id, "boom")
+        row = fetch_transcript(db_url, tx_id)
+        assert row["status"] == "failed"
+        assert row["error"] == "boom"
+    finally:
+        delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_writes_are_noop_on_missing_row(db_url):
+    """Deleted mid-job: writes should not raise."""
+    db.init_pool(db_url)
+    # None of these should raise.
+    db.mark_stage("missing", stage="x", progress=10)
+    db.mark_done("missing")
+    db.mark_failed("missing", "x")
