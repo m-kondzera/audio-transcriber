@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from api import queue as qmod
+from api import work_queue as qmod
 
 
 @pytest.mark.asyncio
