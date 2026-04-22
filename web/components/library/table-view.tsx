@@ -89,6 +89,20 @@ export function TableView({
                 </Link>
               )}
               <StatusBadge status={r.status} />
+              {r.status === "processing" ? (
+                <div
+                  className="mt-1 h-0.5 w-16 overflow-hidden rounded-full"
+                  style={{ background: "var(--surface-2)" }}
+                >
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${Math.max(2, Math.min(100, r.progress ?? 0))}%`,
+                      background: "var(--accent)",
+                    }}
+                  />
+                </div>
+              ) : null}
             </div>
             <div
               className="text-right font-mono text-[11px]"
