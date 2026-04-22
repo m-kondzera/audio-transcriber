@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import uuid
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -157,4 +158,136 @@ def mark_failed(id: str, error: str) -> None:
     )
     with _conn() as conn, conn.cursor() as cur:
         cur.execute(sql, ("failed", error[:500], id))
+        conn.commit()
+
+
+def list_pending() -> list[str]:
+    sql = 'SELECT id FROM "Transcript" WHERE status=%s'
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(sql, ("pending",))
+        return [r[0] for r in cur.fetchall()]
+
+
+def list_stuck(older_than_sec: int = 300) -> list[str]:
+    sql = (
+        'SELECT id FROM "Transcript" '
+        'WHERE status=%s AND "updatedAt" < NOW() - make_interval(secs => %s)'
+    )
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(sql, ("processing", older_than_sec))
+        return [r[0] for r in cur.fetchall()]
+
+
+def reset_stuck(older_than_sec: int = 300) -> list[str]:
+    """Reset stale processing rows to pending. Returns affected ids."""
+    sql = (
+        'UPDATE "Transcript" '
+        'SET status=%s, "updatedAt"=NOW() '
+        'WHERE status=%s AND "updatedAt" < NOW() - make_interval(secs => %s) '
+        'RETURNING id'
+    )
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(sql, ("pending", "processing", older_than_sec))
+        ids = [r[0] for r in cur.fetchall()]
+        conn.commit()
+        return ids
+
+
+def fetch_job(id: str) -> dict | None:
+    sql = (
+        'SELECT t.id, t."userId", t."sourceType", t."sourceUrl", t."sourcePath", '
+        '  t.language, t.translate, t.diarize, t."requestedAsrModel", t.status, '
+        '  u.preferences '
+        'FROM "Transcript" t LEFT JOIN "User" u ON u.id = t."userId" '
+        'WHERE t.id = %s'
+    )
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(sql, (id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        (tid, user_id, source_type, source_url, source_path, language,
+         translate, diarize, requested_asr_model, status, preferences) = row
+        prefs = preferences if isinstance(preferences, dict) else (
+            json.loads(preferences) if preferences else {}
+        )
+        return {
+            "id": tid,
+            "user_id": user_id,
+            "source_type": source_type,
+            "source_url": source_url,
+            "source_path": source_path,
+            "language": language or "multi",
+            "translate": bool(translate),
+            "diarize": bool(diarize),
+            "requested_asr_model": requested_asr_model,
+            "status": status,
+            "default_translation_target": prefs.get("defaultTranslationTarget") or "en",
+        }
+
+
+def fetch_error(id: str) -> str | None:
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute('SELECT error FROM "Transcript" WHERE id=%s', (id,))
+        row = cur.fetchone()
+        return row[0] if row else None
+
+
+def fetch_snapshot(id: str) -> dict | None:
+    """Current (stage, progress) for use as the first SSE event on subscribe."""
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            'SELECT stage, progress FROM "Transcript" WHERE id=%s', (id,)
+        )
+        row = cur.fetchone()
+        if not row:
+            return None
+        stage, progress = row
+        return {
+            "type": "progress",
+            "stage": stage or "starting",
+            "pct": int(progress or 0),
+        }
+
+
+def upsert_translation(
+    *,
+    transcript_id: str,
+    target_lang: str,
+    provider: str,
+    source_lang: str,
+    segments: list[dict] | None,
+    tldr_short: str | None,
+    tldr_long: str | None,
+    key_point_titles: dict[int, str] | None,
+) -> None:
+    sql = (
+        'INSERT INTO "Translation" '
+        '  (id, "transcriptId", "targetLang", provider, "sourceLang", '
+        '   "segmentsJson", "tldrShort", "tldrLong", "keyPointTitles", '
+        '   "createdAt", "updatedAt") '
+        'VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW()) '
+        'ON CONFLICT ("transcriptId", "targetLang", provider) DO UPDATE SET '
+        '  "sourceLang"=EXCLUDED."sourceLang", '
+        '  "segmentsJson"=COALESCE(EXCLUDED."segmentsJson", "Translation"."segmentsJson"), '
+        '  "tldrShort"=COALESCE(EXCLUDED."tldrShort", "Translation"."tldrShort"), '
+        '  "tldrLong"=COALESCE(EXCLUDED."tldrLong", "Translation"."tldrLong"), '
+        '  "keyPointTitles"=COALESCE(EXCLUDED."keyPointTitles", "Translation"."keyPointTitles"), '
+        '  "updatedAt"=NOW()'
+    )
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            sql,
+            (
+                f"tr_{uuid.uuid4().hex[:22]}",
+                transcript_id,
+                target_lang,
+                provider,
+                source_lang,
+                Json(segments) if segments is not None else None,
+                tldr_short,
+                tldr_long,
+                Json(key_point_titles) if key_point_titles is not None else None,
+            ),
+        )
         conn.commit()
