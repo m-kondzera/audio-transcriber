@@ -31,7 +31,7 @@ export function AppearanceSection() {
                 key={id}
                 type="button"
                 onClick={() => { patch({ theme: id }).catch(() => {}); }}
-                className={`h-8 px-3 rounded-md text-[12px] font-semibold flex items-center gap-1.5 transition-all ${active ? "" : "hover:bg-[var(--surface)] hover:text-[var(--fg)]"}`}
+                className={`h-8 px-3 rounded-md text-[12px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${active ? "" : "hover:bg-[var(--surface)] hover:text-[var(--fg)]"}`}
                 style={
                   active
                     ? { background: "var(--surface)", color: "var(--fg)" }

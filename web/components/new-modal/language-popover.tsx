@@ -35,7 +35,7 @@ export function LanguagePopover({
         </button>
       )}
       content={({ close }) => (
-        <div className="max-h-[300px] overflow-y-auto min-w-[240px]">
+        <div className="max-h-[300px] overflow-y-auto w-[240px]">
           {items.map((l) => (
             <button
               key={l.code}

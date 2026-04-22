@@ -66,7 +66,7 @@ function MoveMenu({
         <button
           type="button"
           onClick={() => move(null)}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[var(--overlay-1)]"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-[color-mix(in_srgb,var(--fg)_8%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
         >
           <FolderInput className="h-3.5 w-3.5 text-muted" />
           <span>No folder</span>
@@ -76,7 +76,7 @@ function MoveMenu({
             key={f.id}
             type="button"
             onClick={() => move(f.id)}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-[var(--overlay-1)]"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-[color-mix(in_srgb,var(--fg)_8%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
           >
             <FolderInput className="h-3.5 w-3.5 text-muted" />
             <span className="truncate">{f.name}</span>
@@ -98,6 +98,7 @@ function BarBtn({
   danger,
   active,
   primary,
+  disabled,
   onClick,
 }: {
   icon: React.ReactNode;
@@ -105,23 +106,32 @@ function BarBtn({
   danger?: boolean;
   active?: boolean;
   primary?: boolean;
+  disabled?: boolean;
   onClick?: () => void;
 }) {
   const baseClass =
-    "h-8 flex items-center gap-1.5 rounded-lg text-[12px] font-medium px-2.5 transition-colors";
+    "h-8 flex items-center gap-1.5 rounded-lg text-[12px] font-medium px-2.5 " +
+    "transition-[background-color,border-color,box-shadow,color,transform] duration-150 ease-out " +
+    "active:scale-[0.97] " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_35%,transparent)] " +
+    "disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100";
 
   if (primary) {
     return (
       <button
         type="button"
         onClick={onClick}
-        className={baseClass}
-        style={{
-          background: "var(--accent)",
-          color: "var(--accent-fg)",
-          boxShadow:
-            "0 1px 0 color-mix(in srgb, white 30%, transparent) inset, 0 6px 14px -6px color-mix(in srgb, var(--accent) 55%, transparent)",
-        }}
+        disabled={disabled}
+        aria-label={label}
+        title={label}
+        className={
+          baseClass +
+          " bg-[var(--accent)] hover:bg-[var(--accent-strong)] text-[var(--accent-fg)] " +
+          "shadow-[0_1px_0_color-mix(in_srgb,white_30%,transparent)_inset,0_6px_14px_-6px_color-mix(in_srgb,var(--accent)_55%,transparent)] " +
+          "hover:shadow-[0_1px_0_color-mix(in_srgb,white_30%,transparent)_inset,0_8px_18px_-6px_color-mix(in_srgb,var(--accent)_65%,transparent)] " +
+          "active:shadow-[0_1px_0_color-mix(in_srgb,white_20%,transparent)_inset,0_2px_6px_-4px_color-mix(in_srgb,var(--accent)_50%,transparent)] " +
+          "disabled:hover:bg-[var(--accent)]"
+        }
       >
         {icon}
         <span className="hidden md:inline">{label}</span>
@@ -134,12 +144,42 @@ function BarBtn({
       <button
         type="button"
         onClick={onClick}
-        className={baseClass + " hover:bg-[var(--surface-2)]"}
-        style={{
-          background: "var(--surface-2)",
-          border: "1px solid var(--border)",
-          color: "var(--danger, #ef4444)",
-        }}
+        disabled={disabled}
+        aria-label={label}
+        title={label}
+        className={
+          baseClass +
+          " border bg-[var(--surface-2)] text-[var(--danger)] " +
+          "border-[var(--border)] " +
+          "hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--surface-2))] " +
+          "hover:border-[color-mix(in_srgb,var(--danger)_45%,var(--border))] " +
+          "active:bg-[color-mix(in_srgb,var(--danger)_22%,var(--surface-2))] " +
+          "active:border-[color-mix(in_srgb,var(--danger)_60%,var(--border))] " +
+          "disabled:hover:bg-[var(--surface-2)] disabled:hover:border-[var(--border)]"
+        }
+      >
+        {icon}
+        <span className="hidden md:inline">{label}</span>
+      </button>
+    );
+  }
+
+  if (active) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={label}
+        title={label}
+        aria-pressed
+        className={
+          baseClass +
+          " border bg-[var(--accent)] hover:bg-[var(--accent-strong)] text-[var(--accent-fg)] " +
+          "border-[color-mix(in_srgb,var(--accent-strong)_70%,transparent)] " +
+          "hover:border-[var(--accent-strong)] " +
+          "disabled:hover:bg-[var(--accent)]"
+        }
       >
         {icon}
         <span className="hidden md:inline">{label}</span>
@@ -151,12 +191,17 @@ function BarBtn({
     <button
       type="button"
       onClick={onClick}
-      className={baseClass + " hover:bg-[var(--surface-2)]"}
-      style={{
-        background: active ? "var(--accent)" : "var(--surface-2)",
-        border: "1px solid var(--border)",
-        color: active ? "var(--accent-fg)" : "var(--fg)",
-      }}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={
+        baseClass +
+        " border bg-[var(--surface-2)] text-[var(--fg)] " +
+        "border-[var(--border)] " +
+        "hover:bg-[color-mix(in_srgb,var(--fg)_8%,var(--surface-2))] " +
+        "hover:border-[color-mix(in_srgb,var(--fg)_16%,var(--border))] " +
+        "disabled:hover:bg-[var(--surface-2)] disabled:hover:border-[var(--border)]"
+      }
     >
       {icon}
       <span className="hidden md:inline">{label}</span>
@@ -334,12 +379,14 @@ export function ActionBar({
 
         <BarBtn
           primary
+          disabled={pending}
           onClick={onExport}
           icon={<Download className="h-3.5 w-3.5" />}
           label="Export"
         />
         <BarBtn
           active={menu === "move"}
+          disabled={pending}
           onClick={() => setMenu(menu === "move" ? null : "move")}
           icon={<FolderInput className="h-3.5 w-3.5" />}
           label="Move"
@@ -348,6 +395,7 @@ export function ActionBar({
           <BarBtn
             onClick={copyText}
             active={copied}
+            disabled={pending}
             icon={
               copied ? (
                 <Check className="h-3.5 w-3.5" />
@@ -364,6 +412,7 @@ export function ActionBar({
               setRenameDraft(items[0].title);
               setRenameOpen(true);
             }}
+            disabled={pending}
             icon={<Pencil className="h-3.5 w-3.5" />}
             label="Rename"
           />
@@ -373,6 +422,7 @@ export function ActionBar({
 
         <BarBtn
           danger
+          disabled={pending}
           onClick={() => setConfirmDelete(true)}
           icon={<Trash2 className="h-3.5 w-3.5" />}
           label="Delete"
@@ -383,7 +433,7 @@ export function ActionBar({
         <button
           type="button"
           onClick={allSelected ? onClear : onSelectAll}
-          className="h-8 flex items-center rounded-lg px-2.5 text-[11px] font-medium transition-colors hover:bg-[var(--surface-2)]"
+          className="h-8 flex items-center rounded-lg px-2.5 text-[11px] font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] hover:bg-[color-mix(in_srgb,var(--fg)_8%,var(--surface-2))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
           style={{ color: "var(--fg)" }}
         >
           {allSelected ? "Deselect all" : "Select all"}
@@ -391,9 +441,10 @@ export function ActionBar({
         <button
           type="button"
           onClick={onClear}
-          className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-2)]"
+          className="flex h-8 w-8 items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] hover:bg-[color-mix(in_srgb,var(--fg)_8%,var(--surface-2))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
           style={{ color: "var(--fg)" }}
           aria-label="Clear selection"
+          title="Clear selection (Esc)"
         >
           <X className="h-3.5 w-3.5" />
         </button>

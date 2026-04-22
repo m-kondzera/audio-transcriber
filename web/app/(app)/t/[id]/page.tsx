@@ -48,6 +48,8 @@ export default async function TranscriptPage({ params }: Params) {
         diarize: t.diarize,
         asrModel: t.asrModel,
         folderId: t.folderId,
+        sourceType: t.sourceType,
+        sourceUrl: t.sourceUrl,
       }}
       initial={initial}
       translations={t.translations}

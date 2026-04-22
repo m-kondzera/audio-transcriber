@@ -104,11 +104,11 @@ export function Sidebar({
           <Library size={15} />
           Library
           <span
-            className="ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded"
+            className="ml-auto font-mono text-[10px] tabular-nums px-1.5 py-0.5 rounded"
             style={{
-              background: "var(--surface-2)",
-              color: "var(--muted)",
-              border: "1px solid var(--border)",
+              background: "color-mix(in srgb, var(--accent) 10%, transparent)",
+              color: "var(--accent)",
+              border: "1px solid color-mix(in srgb, var(--accent) 28%, transparent)",
             }}
           >
             {transcriptCount}
@@ -117,7 +117,7 @@ export function Sidebar({
       </nav>
 
       {/* Folders */}
-      <div className="mt-5 px-5 flex items-center justify-between">
+      <div className="mt-5 px-6 flex items-center justify-between">
         <span
           className="text-[10px] font-semibold uppercase tracking-[0.14em]"
           style={{ color: "var(--muted)" }}
@@ -128,12 +128,12 @@ export function Sidebar({
           type="button"
           onClick={() => setNewFolderOpen(true)}
           disabled={pending}
-          className="h-5 w-5 flex items-center justify-center rounded hover:bg-[var(--surface-2)] transition-colors disabled:opacity-50"
+          className="h-6 w-6 flex items-center justify-center rounded hover:bg-[var(--surface-2)] hover:text-[var(--fg)] transition-colors disabled:opacity-50"
           style={{ color: "var(--muted)" }}
           title="New folder"
           aria-label="New folder"
         >
-          <Plus size={13} />
+          <Plus size={14} />
         </button>
       </div>
       <div className="px-3 mt-1.5 space-y-0.5 max-h-[40vh] overflow-y-auto">
@@ -149,12 +149,18 @@ export function Sidebar({
           >
             <Folder size={14} />
             <span className="truncate">{f.name}</span>
-            <span
-              className="ml-auto text-[11px] font-mono"
-              style={{ color: "var(--muted)", opacity: 0.7 }}
-            >
-              {f.count || ""}
-            </span>
+            {f.count > 0 && (
+              <span
+                className="ml-auto font-mono text-[10px] tabular-nums px-1.5 py-0.5 rounded"
+                style={{
+                  background: "color-mix(in srgb, var(--accent) 10%, transparent)",
+                  color: "var(--accent)",
+                  border: "1px solid color-mix(in srgb, var(--accent) 28%, transparent)",
+                }}
+              >
+                {f.count}
+              </span>
+            )}
           </Link>
         ))}
       </div>
