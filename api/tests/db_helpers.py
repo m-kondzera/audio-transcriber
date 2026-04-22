@@ -2,6 +2,8 @@
 independent of api.db so tests can also exercise api.db itself."""
 from __future__ import annotations
 
+import json
+
 import psycopg
 
 
@@ -35,9 +37,10 @@ def insert_transcript(
 
 
 def delete_transcript(url: str, id: str) -> None:
+    # Translation rows cascade via the FK (schema.prisma Translation.transcriptId
+    # onDelete: Cascade), so deleting the Transcript alone is enough.
     with connect(url) as conn, conn.cursor() as cur:
         cur.execute('DELETE FROM "Transcript" WHERE id=%s', (id,))
-        cur.execute('DELETE FROM "Translation" WHERE "transcriptId"=%s', (id,))
         conn.commit()
 
 
@@ -56,7 +59,6 @@ def fetch_transcript(url: str, id: str) -> dict | None:
 
 
 def upsert_user(url: str, *, id: str = "local-dev", preferences: dict | None = None) -> None:
-    import json
     with connect(url) as conn, conn.cursor() as cur:
         cur.execute(
             'INSERT INTO "User" (id, "createdAt", preferences) VALUES (%s, NOW(), %s) '
