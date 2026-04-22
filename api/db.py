@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from typing import Any, Iterator
 
 import psycopg
+from psycopg.types.json import Json
 from psycopg_pool import ConnectionPool
 
 _pool: ConnectionPool | None = None
@@ -121,7 +122,6 @@ def write_insight(id: str, *, kind: str, data: Any) -> None:
     ``chapters`` and ``highlights`` are Prisma ``String?`` columns storing
     JSON-encoded text — pass via ``json.dumps``.
     """
-    from psycopg.types.json import Json
     if kind == "big_summary":
         sql = 'UPDATE "Transcript" SET "summaryJson"=%s, "updatedAt"=NOW() WHERE id=%s'
         value = None if data is None else Json(data)
@@ -149,6 +149,8 @@ def mark_done(id: str) -> None:
 
 
 def mark_failed(id: str, error: str) -> None:
+    # The 500-char cap is a self-imposed log-readability limit; the underlying
+    # Prisma ``error String?`` column maps to unbounded Postgres TEXT.
     sql = (
         'UPDATE "Transcript" SET status=%s, error=%s, "updatedAt"=NOW() '
         'WHERE id=%s'
