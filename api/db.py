@@ -227,7 +227,11 @@ def fetch_job(id: str) -> dict | None:
             "diarize": bool(diarize),
             "requested_asr_model": requested_asr_model,
             "status": status,
-            "default_translation_target": prefs.get("defaultTranslationTarget") or "en",
+            # "none" is the explicit opt-out; any other value falls back to "en".
+            "default_translation_target": (
+                None if prefs.get("defaultTranslationTarget") == "none"
+                else (prefs.get("defaultTranslationTarget") or "en")
+            ),
         }
 
 
