@@ -144,9 +144,31 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
             "diarization_available": diarize_applied if do_diarize else None,
             "asr_model": used_backend.model_id,
         }
+        # 6b) Insights — capture big_summary data for translation.
+        last_big_summary = None
         if settings.INSIGHTS_AUTO and result.segments and result.text:
             async for ev in _emit_insights(result):
+                if (
+                    ev.get("type") == "insight"
+                    and ev.get("kind") == "big_summary"
+                    and ev.get("status") == "done"
+                ):
+                    last_big_summary = ev.get("data")
                 yield ev
+
+        # 7) Background translation (if enabled and source != target).
+        target = job.get("default_translation_target") or None
+        if target and result.segments and result.text:
+            source_lang = detected_lang or job["language"] or "multi"
+            if target != source_lang:
+                async for ev in _emit_translation(
+                    transcript_id=transcript_id,
+                    segments=result.segments,
+                    big_summary_data=last_big_summary,
+                    source_lang=source_lang,
+                    target_lang=target,
+                ):
+                    yield ev
     finally:
         tmp.cleanup()
 
@@ -222,3 +244,94 @@ async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
     except Exception as exc:  # noqa: BLE001
         yield {"type": "insight", "kind": "highlights",
                "status": "error", "message": str(exc)}
+
+
+async def _emit_translation(
+    *,
+    transcript_id: str,
+    segments,
+    big_summary_data,
+    source_lang: str,
+    target_lang: str,
+) -> AsyncIterator[dict]:
+    """Translate segments first, then insights, persisting each pass via
+    ``db.upsert_translation``. Segments MUST be written first because
+    ``Translation.segmentsJson`` is NOT NULL on the initial insert; the
+    second (insights-only) upsert passes ``segments=None`` and relies on the
+    ``COALESCE`` clause in ``upsert_translation`` to preserve the stored
+    segments. On failure we emit a ``warning`` event and return early; the
+    outer pipeline still advances to ``done``.
+    """
+    from . import db, translate as translate_mod
+    # Segments.
+    yield {"type": "progress", "stage": "translate_segments", "pct": 0}
+    try:
+        seg_dicts = [
+            {"id": i, "text": s.text, "start": s.start, "end": s.end}
+            for i, s in enumerate(segments)
+        ]
+        translated_segments = None
+        for ev in translate_mod.translate_segments(
+            seg_dicts, provider="llm",
+            source_lang=source_lang, target_lang=target_lang,
+        ):
+            if ev.get("type") == "progress":
+                total = max(1, ev.get("total", 1))
+                pct = int(ev.get("done", 0) / total * 100)
+                yield {"type": "progress", "stage": "translate_segments", "pct": pct}
+            elif ev.get("type") == "result":
+                translated_segments = ev.get("segments")
+        if translated_segments is not None:
+            await asyncio.to_thread(
+                db.upsert_translation,
+                transcript_id=transcript_id,
+                target_lang=target_lang, provider="llm",
+                source_lang=source_lang,
+                segments=translated_segments,
+                tldr_short=None, tldr_long=None, key_point_titles=None,
+            )
+    except Exception as exc:  # noqa: BLE001
+        yield {"type": "warning", "kind": "translation_segments_failed", "message": str(exc)}
+        return
+
+    # Insights (only if big_summary is available).
+    if not big_summary_data or not isinstance(big_summary_data, dict):
+        return
+    tldr = big_summary_data.get("tldr")
+    if not isinstance(tldr, str) or not tldr.strip():
+        return
+    key_points = [
+        {"idx": i, "title": kp.get("title", "")}
+        for i, kp in enumerate(big_summary_data.get("key_points", []))
+        if isinstance(kp, dict)
+    ]
+    yield {"type": "progress", "stage": "translate_insights", "pct": 0}
+    try:
+        translated_tldr = None
+        translated_long = None
+        translated_titles: dict[int, str] = {}
+        for ev in translate_mod.translate_insights(
+            provider="llm",
+            source_lang=source_lang, target_lang=target_lang,
+            tldr=tldr,
+            tldr_long=big_summary_data.get("tldr_long"),
+            key_points=key_points,
+        ):
+            if ev.get("type") == "result":
+                translated_tldr = ev.get("tldr")
+                translated_long = ev.get("tldr_long")
+                for item in ev.get("key_point_titles", []):
+                    translated_titles[int(item["idx"])] = item["title"]
+        await asyncio.to_thread(
+            db.upsert_translation,
+            transcript_id=transcript_id,
+            target_lang=target_lang, provider="llm",
+            source_lang=source_lang,
+            segments=None,
+            tldr_short=translated_tldr,
+            tldr_long=translated_long,
+            key_point_titles=translated_titles or None,
+        )
+        yield {"type": "progress", "stage": "translate_insights", "pct": 100}
+    except Exception as exc:  # noqa: BLE001
+        yield {"type": "warning", "kind": "translation_insights_failed", "message": str(exc)}
