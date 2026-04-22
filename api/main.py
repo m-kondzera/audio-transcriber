@@ -1,4 +1,4 @@
-"""FastAPI server: the ASR pipeline wrapped in SSE endpoints.
+"""FastAPI server: background transcription worker + SSE subscriber.
 
 Event shapes (JSON in the SSE data field):
 
@@ -13,28 +13,160 @@ Event shapes (JSON in the SSE data field):
 """
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
+import os
 import tempfile
+import time
 import traceback
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from . import audio, asr, settings, youtube
+from . import audio, asr, settings, storage, youtube
+from . import db as db_mod
+from . import events as events_mod
 from . import insights as insights_mod
 from . import pipeline as pipeline_mod
+from . import sweeper as sweeper_mod
 from . import translate as translate_mod
 from . import translators as translators_mod
+from . import work_queue as queue_mod
 from .asr import Segment
 from .llm import health_check as _llm_health
 from .pipeline import _upload_with_retries
 
+log = logging.getLogger(__name__)
 
-app = FastAPI(title="audio-transcriber api", version="0.3.0")
+
+def _sse(event: dict) -> bytes:
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode("utf-8")
+
+
+async def _job_handler(id: str) -> None:
+    """Worker handler: claim the row, drive ``pipeline.run_job``, publish
+    events to the event bus, and persist DB state transitions.
+
+    Called by ``WorkerPool`` workers. Exceptions are caught here (not
+    re-raised) so we can mark the row ``failed`` and publish an ``error``
+    event before returning cleanly — the pool logs, we own the status.
+    """
+    claimed = await asyncio.to_thread(db_mod.claim_pending, id)
+    if not claimed:
+        return
+    try:
+        job = await asyncio.to_thread(db_mod.fetch_job, id)
+        if job is None:
+            log.warning("job vanished after claim: id=%s", id)
+            return
+
+        # Throttle stage/progress persistence: write when stage changes, or
+        # progress advances by >=5pct, or >=2s since last persist. The event
+        # bus still gets every tick — this only gates DB writes.
+        last_pct = {"v": -1}
+        last_t = {"v": 0.0}
+        last_stage = {"v": ""}
+
+        async for ev in pipeline_mod.run_job(job):
+            await events_mod.bus.publish(id, ev)
+            et = ev.get("type")
+            if et == "progress":
+                stage = ev.get("stage", "")
+                pct = int(ev.get("pct", 0))
+                now = time.monotonic()
+                if (
+                    stage != last_stage["v"]
+                    or pct - last_pct["v"] >= 5
+                    or now - last_t["v"] >= 2.0
+                ):
+                    await asyncio.to_thread(
+                        db_mod.mark_stage, id, stage=stage, progress=pct,
+                    )
+                    last_pct["v"] = pct
+                    last_t["v"] = now
+                    last_stage["v"] = stage
+            elif et == "asr_fallback":
+                await asyncio.to_thread(
+                    db_mod.mark_asr_fallback, id, to_model=ev.get("to"),
+                )
+            elif et == "result":
+                await asyncio.to_thread(
+                    db_mod.write_result,
+                    id,
+                    language=ev.get("language"),
+                    duration_sec=ev.get("duration_sec"),
+                    segments=ev.get("segments") or [],
+                    text=ev.get("text") or "",
+                    audio_path=storage.audio_key(id),
+                    asr_model=ev.get("asr_model") or job["requested_asr_model"],
+                )
+            elif et == "insight" and ev.get("status") == "done":
+                await asyncio.to_thread(
+                    db_mod.write_insight,
+                    id,
+                    kind=ev["kind"],
+                    data=ev.get("data"),
+                )
+
+        await asyncio.to_thread(db_mod.mark_done, id)
+        await events_mod.bus.publish(id, {"type": "done"})
+    except Exception as exc:  # noqa: BLE001
+        log.exception("job failed id=%s", id)
+        msg = str(exc)
+        await asyncio.to_thread(db_mod.mark_failed, id, msg)
+        await events_mod.bus.publish(id, {"type": "error", "message": msg})
+    finally:
+        events_mod.bus.close_channel(id)
+
+
+_worker_pool: queue_mod.WorkerPool | None = None
+_sweeper: sweeper_mod.Sweeper | None = None
+
+
+class _DBShim:
+    """Adapter so the sweeper only sees the two methods it needs."""
+
+    def reset_stuck(self, older_than_sec: int = 300) -> list[str]:
+        return db_mod.reset_stuck(older_than_sec)
+
+    def list_pending(self) -> list[str]:
+        return db_mod.list_pending()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start DB pool + worker pool + sweeper on boot; stop them in reverse."""
+    global _worker_pool, _sweeper
+    concurrency = int(os.getenv("WORKER_CONCURRENCY", "2"))
+    db_mod.init_pool()
+    _worker_pool = queue_mod.WorkerPool(
+        concurrency=concurrency, handler=_job_handler
+    )
+    await _worker_pool.start()
+    _sweeper = sweeper_mod.Sweeper(
+        db=_DBShim(),
+        enqueue=lambda id: _worker_pool.enqueue(id) if _worker_pool else None,
+        interval_sec=30.0,
+        stale_after_sec=300,
+    )
+    await _sweeper.start()
+    try:
+        yield
+    finally:
+        if _sweeper is not None:
+            await _sweeper.stop()
+        if _worker_pool is not None:
+            await _worker_pool.stop()
+        db_mod.close_pool()
+
+
+app = FastAPI(title="audio-transcriber api", version="0.4.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,10 +175,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-def _sse(event: dict) -> bytes:
-    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode("utf-8")
 
 
 @app.get("/health")
@@ -66,112 +194,58 @@ def health() -> dict:
     }
 
 
-class YoutubeBody(BaseModel):
-    url: str
-    transcript_id: str
-    language: str = "multi"
-    translate: bool = False
-    diarize: bool = False
-    asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
+class EnqueueBody(BaseModel):
+    id: str
+
+
+@app.post("/transcribe/enqueue", status_code=202)
+async def transcribe_enqueue(body: EnqueueBody) -> JSONResponse:
+    if _worker_pool is None:
+        raise HTTPException(status_code=503, detail="worker not ready")
+    _worker_pool.enqueue(body.id)
+    return JSONResponse({"ok": True}, status_code=202)
+
+
+@app.get("/transcribe/watch/{id}")
+async def transcribe_watch(id: str) -> StreamingResponse:
+    """SSE subscriber: emit a DB snapshot first, then stream live events via
+    the in-process event bus until the channel is closed (``done`` or
+    ``error``). Short-circuits already-terminal rows without subscribing.
+    """
+
+    async def gen() -> AsyncIterator[bytes]:
+        row = await asyncio.to_thread(db_mod.fetch_job, id)
+        if row is None:
+            yield _sse({"type": "error", "message": "not found"})
+            return
+        if row["status"] == "done":
+            yield _sse({"type": "done"})
+            return
+        if row["status"] == "failed":
+            err = await asyncio.to_thread(db_mod.fetch_error, id)
+            yield _sse({"type": "error", "message": err or "failed"})
+            return
+
+        snapshot = await asyncio.to_thread(db_mod.fetch_snapshot, id)
+        if snapshot:
+            yield _sse(snapshot)
+
+        q = await events_mod.bus.subscribe(id)
+        try:
+            while True:
+                ev = await q.get()
+                if ev is None:
+                    break
+                yield _sse(ev)
+        finally:
+            events_mod.bus.unsubscribe(id, q)
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
 
 
 class AudioRestoreBody(BaseModel):
     transcript_id: str
     youtube_url: str
-
-
-class RunBody(BaseModel):
-    transcript_id: str
-    source_key: str
-    language: str = "multi"
-    translate: bool = False
-    diarize: bool = False
-    asr_model: str = Field(default_factory=lambda: settings.DEFAULT_ASR_MODEL)
-
-
-class InsightBody(BaseModel):
-    transcript_id: str
-    segments: list[dict]
-    text: str
-
-
-class TranslateSegmentsBody(BaseModel):
-    transcript_id: str
-    target_lang: str = "en"
-    source_lang: str = "multi"
-    provider: str = "llm"
-    segments: list[dict]
-
-
-class TranslateInsightsBody(BaseModel):
-    transcript_id: str
-    target_lang: str = "en"
-    source_lang: str = "multi"
-    provider: str = "llm"
-    tldr: str
-    tldr_long: str | None = None
-    key_points: list[dict]  # [{idx, title}]
-
-
-async def _pipeline_stream(
-    transcript_id: str,
-    language: str,
-    translate: bool,
-    do_diarize: bool,
-    asr_model: str,
-    *,
-    source_key: str | None = None,
-    youtube_url: str | None = None,
-) -> AsyncIterator[bytes]:
-    """Thin SSE adapter over ``pipeline.run_job``.
-
-    Builds the job dict, iterates the pipeline's raw event stream, and frames
-    each event as SSE bytes. Appends a trailing ``done`` event; on unexpected
-    exceptions emits an ``error`` event and stops.
-
-    Exactly one of ``source_key`` or ``youtube_url`` must be provided.
-    """
-    job = {
-        "id": transcript_id,
-        "language": language,
-        "translate": translate,
-        "diarize": do_diarize,
-        "requested_asr_model": asr_model,
-        "source_type": "youtube" if youtube_url else "upload",
-        "source_url": youtube_url,
-        "source_path": source_key,
-    }
-    try:
-        async for ev in pipeline_mod.run_job(job):
-            yield _sse(ev)
-        yield _sse({"type": "done"})
-    except Exception as exc:  # noqa: BLE001
-        traceback.print_exc()
-        yield _sse({"type": "error", "message": str(exc)})
-
-
-@app.post("/transcribe/run")
-def transcribe_run(body: RunBody) -> StreamingResponse:
-    if not body.source_key:
-        raise HTTPException(status_code=400, detail="source_key is required")
-    return StreamingResponse(
-        _pipeline_stream(
-            body.transcript_id, body.language, body.translate,
-            body.diarize, body.asr_model, source_key=body.source_key,
-        ),
-        media_type="text/event-stream",
-    )
-
-
-@app.post("/transcribe/youtube")
-def transcribe_youtube(body: YoutubeBody) -> StreamingResponse:
-    return StreamingResponse(
-        _pipeline_stream(
-            body.transcript_id, body.language, body.translate,
-            body.diarize, body.asr_model, youtube_url=body.url,
-        ),
-        media_type="text/event-stream",
-    )
 
 
 @app.post("/audio/restore")
@@ -199,6 +273,12 @@ def audio_restore(body: AudioRestoreBody) -> JSONResponse:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     finally:
         tmp.cleanup()
+
+
+class InsightBody(BaseModel):
+    transcript_id: str
+    segments: list[dict]
+    text: str
 
 
 @app.post("/insights/{kind}")
@@ -233,6 +313,14 @@ def regenerate_insight(kind: str, body: InsightBody) -> StreamingResponse:
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
+class TranslateSegmentsBody(BaseModel):
+    transcript_id: str
+    target_lang: str = "en"
+    source_lang: str = "multi"
+    provider: str = "llm"
+    segments: list[dict]
+
+
 @app.post("/translate/segments")
 def translate_segments_route(body: TranslateSegmentsBody) -> StreamingResponse:
     def gen():
@@ -249,6 +337,16 @@ def translate_segments_route(body: TranslateSegmentsBody) -> StreamingResponse:
             yield _sse({"type": "error", "fatal": True, "message": str(exc)})
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+class TranslateInsightsBody(BaseModel):
+    transcript_id: str
+    target_lang: str = "en"
+    source_lang: str = "multi"
+    provider: str = "llm"
+    tldr: str
+    tldr_long: str | None = None
+    key_points: list[dict]  # [{idx, title}]
 
 
 @app.post("/translate/insights")
