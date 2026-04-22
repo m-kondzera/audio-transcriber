@@ -9,6 +9,7 @@ import { CardsView } from "./cards-view";
 import { TableView } from "./table-view";
 import { ActionBar } from "./action-bar";
 import { useSelection } from "./use-selection";
+import { useLibraryAutoRefresh } from "./use-library-auto-refresh";
 import type { LibraryTranscript } from "./transcript-card";
 import { ExportModal } from "@/components/detail/export-modal/export-modal";
 import { NewModal } from "@/components/new-modal/new-modal";
@@ -20,7 +21,7 @@ const VIEW_KEY = "scribe.view";
 const SORT_KEY = "scribe.sort";
 
 export function LibraryView({
-  transcripts,
+  transcripts: initialTranscripts,
   q,
   folderId,
   folderName,
@@ -33,6 +34,7 @@ export function LibraryView({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const transcripts = useLibraryAutoRefresh(initialTranscripts);
 
   const viewParam = (searchParams.get("view") as View | null) ?? null;
   const [view, setViewState] = useState<View>(() => {
