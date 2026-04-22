@@ -6,33 +6,6 @@ import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
 import { parseBigSummary, type BigSummary, type ActionsState } from "@/lib/big-summary";
 
-// AbortController + marker required for React 19 Strict Mode dev double-mount.
-// Calling controller.abort(reason) on a pending fetch produces multiple
-// rejections with the same reason object — one on the fetch's returned promise
-// (which we handle via try/catch) and one or more on promises inside the fetch
-// implementation that we can't attach handlers to. All of them carry the same
-// marked object, so we preventDefault on exactly those.
-//
-// Slice 3 extends the `InsightKind` union to include "big_summary".
-const TR_ABORT_MARKER = "__transcript_runner_abort__";
-
-if (typeof window !== "undefined") {
-  const w = window as unknown as { __trAbortHandlerInstalled?: boolean };
-  if (!w.__trAbortHandlerInstalled) {
-    w.__trAbortHandlerInstalled = true;
-    window.addEventListener("unhandledrejection", (event) => {
-      const reason = event.reason;
-      if (
-        reason &&
-        typeof reason === "object" &&
-        (reason as Record<string, unknown>)[TR_ABORT_MARKER] === true
-      ) {
-        event.preventDefault();
-      }
-    });
-  }
-}
-
 export type InsightKind = "big_summary" | "chapters" | "highlights";
 
 export type PipelineEvent =
@@ -81,7 +54,7 @@ export function useTranscriptionStream({
   requestedAsrModel: string;
 }): StreamState & {
   setSegments: (segs: Segment[]) => void;
-  retry: () => void;
+  retry: () => Promise<void>;
   regenerate: (kind: InsightKind) => Promise<void>;
   saveSegment: (index: number, nextText: string) => Promise<void>;
   toggleAction: (index: number, next: boolean) => Promise<void>;
@@ -126,19 +99,7 @@ export function useTranscriptionStream({
   useEffect(() => {
     if (statusRef.current === "done" || statusRef.current === "failed") return;
 
-    // AbortController is required so React 19 Strict Mode's simulated unmount
-    // actually cancels the pending fetch — otherwise both strict-mode mounts
-    // hit the backend, which for YouTube runs two concurrent yt-dlp processes
-    // that race on the same destination file and the CDN returns HTTP 416 to
-    // one of them. We tag the abort reason with TR_ABORT_MARKER so the
-    // module-scoped `unhandledrejection` handler above can preventDefault on
-    // the phantom rejection that `abort(reason)` leaks through the fetch
-    // internals.
     const controller = new AbortController();
-    const abortReason = Object.assign(
-      new DOMException("TranscriptRunner cleanup", "AbortError"),
-      { [TR_ABORT_MARKER]: true as const },
-    );
     let cancelled = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     let buffer = "";
@@ -238,25 +199,32 @@ export function useTranscriptionStream({
         // Graceful: close the stream without producing an AbortError.
         reader.cancel().catch(() => {});
       } else {
-        // Fetch still pending — abort it so the backend doesn't start a
-        // redundant FastAPI call (yt-dlp concurrency → HTTP 416). The
-        // module-scoped handler suppresses the unhandled-rejection that
-        // would otherwise leak from inside fetch's internals.
-        controller.abort(abortReason);
+        controller.abort();
       }
     };
   }, [id, streamNonce, router]);
 
-  const retry = useCallback(() => {
-    setStatus("pending");
-    setProgress(0);
-    setStage("starting");
-    setError(null);
-    setAsrModel(requestedAsrModel);
-    setAsrFallback(false);
-    setFallbackReason(null);
-    setStreamNonce((n) => n + 1);
-  }, [requestedAsrModel]);
+  const retry = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/transcriptions/${id}/retry`, { method: "POST" });
+      if (!res.ok) {
+        setStatus("failed");
+        setError(`retry failed (${res.status})`);
+        return;
+      }
+      setStatus("pending");
+      setProgress(0);
+      setStage("starting");
+      setError(null);
+      setAsrModel(requestedAsrModel);
+      setAsrFallback(false);
+      setFallbackReason(null);
+      setStreamNonce((n) => n + 1);
+    } catch (e) {
+      setStatus("failed");
+      setError(e instanceof Error ? e.message : "retry failed");
+    }
+  }, [id, requestedAsrModel]);
 
   const saveSegment = useCallback(
     async (index: number, nextText: string) => {
