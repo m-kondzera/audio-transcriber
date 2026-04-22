@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { audioKey } from "@/lib/r2";
+import { API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
 
@@ -111,6 +112,17 @@ export async function POST(req: Request): Promise<Response> {
   await prisma.transcript.update({
     where: { id: t.id },
     data: { audioPath: audioKey(t.id) },
+  });
+
+  // Fire-and-forget enqueue. The FastAPI sweeper (30s) is the authoritative
+  // trigger; this HTTP call just makes the fast path responsive.
+  fetch(`${API_BASE_URL}/transcribe/enqueue`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: t.id }),
+    signal: AbortSignal.timeout(2000),
+  }).catch((e) => {
+    console.warn("[transcriptions] enqueue failed; sweep will recover", e);
   });
 
   return NextResponse.json({ id: t.id });
