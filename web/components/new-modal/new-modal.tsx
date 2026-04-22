@@ -1,7 +1,7 @@
 // web/components/new-modal/new-modal.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, X, Plus } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { SourceTabs } from "./source-tabs";
@@ -36,6 +36,8 @@ export function NewModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const urlInputRef = useRef<HTMLInputElement | null>(null);
+
   const model = useMemo(() => getModel(modelId), [modelId]);
 
   // Enforce model capabilities.
@@ -53,6 +55,15 @@ export function NewModal({
     setUrl("");
     setError(null);
   }, [open]);
+
+  // Focus the URL input when switching to the YouTube tab.
+  useEffect(() => {
+    if (!open || mode !== "youtube") return;
+    const id = window.requestAnimationFrame(() => {
+      urlInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [mode, open]);
 
   const canSubmit =
     !submitting && ((mode === "upload" && file) || (mode === "youtube" && url.trim()));
@@ -126,6 +137,7 @@ export function NewModal({
         ) : (
           <div className="relative">
             <input
+              ref={urlInputRef}
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
