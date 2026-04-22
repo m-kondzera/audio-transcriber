@@ -9,12 +9,12 @@ from typing import Iterator
 import pytest
 from dotenv import load_dotenv
 
-# Load env from the project root the same way api/settings.py does, so
-# DATABASE_URL is available to tests without the caller having to export it.
 _ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(_ROOT / ".env", override=False)
-load_dotenv(_ROOT / ".env.local", override=False)
-load_dotenv(_ROOT / "api" / ".env", override=True)
+# In dev, the Postgres DATABASE_URL lives in web/.env (Next.js owns it).
+# api/.env has the FastAPI-specific keys. Load both (existing env wins).
+load_dotenv(_ROOT / "api" / ".env", override=False)
+load_dotenv(_ROOT / "web" / ".env", override=False)
+load_dotenv(_ROOT / "web" / ".env.local", override=False)
 
 
 def _db_url() -> str | None:
