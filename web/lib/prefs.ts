@@ -15,6 +15,7 @@ export const PreferencesSchema = z.object({
   defaultDiarize: z.boolean(),
   autoTranslateToEn: z.boolean(),
   translationProvider: z.enum(["llm"]),
+  defaultTranslationTarget: z.enum(["none", "en"]).default("en"),
 });
 
 export type Preferences = z.infer<typeof PreferencesSchema>;
@@ -29,6 +30,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   defaultDiarize: true,
   autoTranslateToEn: false,
   translationProvider: "llm",
+  defaultTranslationTarget: "en",
 };
 
 export const PreferencesPartialSchema = PreferencesSchema.partial().omit({

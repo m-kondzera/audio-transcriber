@@ -116,6 +116,25 @@ export function DefaultsSection() {
       </Row>
 
       <Row
+        label="Default translation"
+        help="Automatically translate transcripts in the background."
+      >
+        <select
+          value={prefs.defaultTranslationTarget}
+          onChange={(e) => { void patch({ defaultTranslationTarget: e.target.value as "none" | "en" }); }}
+          className="h-9 px-3 pr-8 rounded-lg text-[12.5px] outline-none min-w-[200px] border border-[var(--border)] hover:border-[var(--muted)] transition-colors cursor-pointer"
+          style={{
+            background: "var(--surface)",
+            color: "var(--fg)",
+            appearance: "none",
+          }}
+        >
+          <option value="none">Off</option>
+          <option value="en">English</option>
+        </select>
+      </Row>
+
+      <Row
         label="Translation provider"
         help="Pick a provider. Only enabled providers appear here."
       >
