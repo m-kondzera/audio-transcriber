@@ -7,8 +7,10 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Load .env from project root, then api/.env (api overrides root).
+# Load .env from project root, then web/.env (shared DATABASE_URL), then
+# api/.env (which wins for api-specific keys like NVIDIA_API_KEY / R2).
 load_dotenv(ROOT / ".env", override=False)
+load_dotenv(ROOT / "web" / ".env", override=False)
 load_dotenv(ROOT / "api" / ".env", override=True)
 
 
