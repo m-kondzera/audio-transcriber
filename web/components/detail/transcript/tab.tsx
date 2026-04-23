@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
-import { TranscriptSegment } from "./segment";
+import { RowsView } from "./rows-view";
+import { CompactView } from "./compact-view";
 import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import { SearchBar } from "./search-bar";
+import { LayoutToggle, type Layout } from "./layout-toggle";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
-
-type ViewMode = "original" | "translated" | "sidebyside";
+import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
+import type { TranscriptView } from "./types";
 
 export function TranscriptTab({
   segments,
@@ -30,9 +32,10 @@ export function TranscriptTab({
   currentTime: number;
   scrollContainerRef: React.RefObject<HTMLElement | null>;
 }) {
-  const [view, setView] = useState<ViewMode>("original");
+  const [view, setView] = useState<TranscriptView>("original");
   const [query, setQuery] = useState("");
   const [autoscroll, setAutoscroll] = useState<boolean>(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     try {
@@ -48,7 +51,24 @@ export function TranscriptTab({
     } catch {}
   };
 
-  const ensureIfNeeded = (next: ViewMode) => {
+  const [layout, setLayout] = useState<Layout>("compact");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("scribe.detail.transcriptLayout");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (raw === "compact" || raw === "rows") setLayout(raw);
+    } catch {}
+  }, []);
+
+  const handleLayoutChange = (next: Layout) => {
+    setLayout(next);
+    try {
+      window.localStorage.setItem("scribe.detail.transcriptLayout", next);
+    } catch {}
+  };
+
+  const ensureIfNeeded = (next: TranscriptView) => {
     setView(next);
     if (next !== "original") translation.ensureSegments().catch(() => {});
   };
@@ -96,7 +116,10 @@ export function TranscriptTab({
     if (!el || !container) return;
     const target = el.offsetTop - container.clientHeight / 3;
     suppressScrollUntilRef.current = Date.now() + 200;
-    container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+    container.scrollTo({
+      top: Math.max(0, target),
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
   };
 
   const nextMatch = () => {
@@ -139,9 +162,18 @@ export function TranscriptTab({
     return lo;
   }, [segments, currentTime]);
 
-  const segmentRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const segmentRefs = useRef<Array<HTMLElement | null>>([]);
   const suppressScrollUntilRef = useRef<number>(0);
   const [userScrollPaused, setUserScrollPaused] = useState(false);
+
+  const registerSegmentRef = useCallback(
+    (index: number, el: HTMLElement | null) => {
+      segmentRefs.current[index] = el;
+    },
+    [],
+  );
+
+  const effectiveLayout: Layout = view === "sidebyside" ? "rows" : layout;
 
   useEffect(() => {
     if (!autoscroll || userScrollPaused || activeIndex < 0) return;
@@ -150,8 +182,11 @@ export function TranscriptTab({
     if (!container || !el) return;
     const target = el.offsetTop - container.clientHeight / 3;
     suppressScrollUntilRef.current = Date.now() + 200;
-    container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
-  }, [activeIndex, autoscroll, userScrollPaused, scrollContainerRef]);
+    container.scrollTo({
+      top: Math.max(0, target),
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [activeIndex, autoscroll, userScrollPaused, scrollContainerRef, prefersReducedMotion]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -172,7 +207,7 @@ export function TranscriptTab({
     if (!autoscroll) setUserScrollPaused(false);
   }, [autoscroll]);
 
-  const items: TabItem<ViewMode>[] = [
+  const items: TabItem<TranscriptView>[] = [
     { id: "original",   label: "Original",     sub: (sourceLang ?? "—").toUpperCase() },
     { id: "translated", label: "Translation",  sub: targetLang.toUpperCase() },
     { id: "sidebyside", label: "Side-by-side", sub: `${(sourceLang ?? "—").toUpperCase()} · ${targetLang.toUpperCase()}` },
@@ -183,6 +218,11 @@ export function TranscriptTab({
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         <Tabs items={items} active={view} onChange={ensureIfNeeded} variant="segment-sub" />
         <div className="flex-1" />
+        <LayoutToggle
+          layout={layout}
+          onChange={handleLayoutChange}
+          forcedRows={view === "sidebyside"}
+        />
         <AutoscrollToggle enabled={autoscroll} onChange={handleAutoscrollChange} />
         <SearchBar
           query={query}
@@ -206,37 +246,31 @@ export function TranscriptTab({
         />
       ) : null}
 
-      <div className="space-y-1">
-        {segments.map((s, originalIndex) => {
-          const t = translatedByIndex.get(originalIndex);
-          const segMatches = matchesBySegment.get(originalIndex) ?? [];
-          return (
-            <div
-              key={`${originalIndex}-${s.start}`}
-              ref={(el) => { segmentRefs.current[originalIndex] = el; }}
-            >
-              <TranscriptSegment
-                index={originalIndex}
-                original={s.text}
-                translated={t?.text ?? null}
-                translatedFailed={!!t?.failed}
-                speaker={s.speaker ?? null}
-                start={s.start}
-                view={view}
-                onSeek={onSeek}
-                isActive={originalIndex === activeIndex}
-                matches={segMatches.map((m) => {
-                  const isActive =
-                    activeMatchIndex >= 0 &&
-                    allMatches[activeMatchIndex]?.segmentIndex === originalIndex &&
-                    allMatches[activeMatchIndex]?.start === m.start;
-                  return { ...m, isActiveMatch: isActive };
-                })}
-              />
-            </div>
-          );
-        })}
-      </div>
+      {effectiveLayout === "rows" ? (
+        <RowsView
+          segments={segments}
+          translatedByIndex={translatedByIndex}
+          view={view}
+          onSeek={onSeek}
+          activeIndex={activeIndex}
+          matchesBySegment={matchesBySegment}
+          activeMatchIndex={activeMatchIndex}
+          allMatches={allMatches}
+          registerSegmentRef={registerSegmentRef}
+        />
+      ) : (
+        <CompactView
+          segments={segments}
+          translatedByIndex={translatedByIndex}
+          view={view}
+          onSeek={onSeek}
+          activeIndex={activeIndex}
+          matchesBySegment={matchesBySegment}
+          activeMatchIndex={activeMatchIndex}
+          allMatches={allMatches}
+          registerSegmentRef={registerSegmentRef}
+        />
+      )}
       {autoscroll && userScrollPaused ? (
         <ResumeAutoscrollPill onClick={() => setUserScrollPaused(false)} />
       ) : null}

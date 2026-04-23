@@ -1,42 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { Copy, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
-
-type View = "original" | "translated" | "sidebyside";
-
-function renderWithMatches(
-  text: string,
-  matches: Array<{ start: number; length: number; isActiveMatch: boolean }>,
-): ReactNode {
-  if (matches.length === 0) return text;
-  const sorted = [...matches].sort((a, b) => a.start - b.start);
-  const out: Array<string | ReactNode> = [];
-  let cursor = 0;
-  sorted.forEach((m, i) => {
-    if (m.start > cursor) out.push(text.slice(cursor, m.start));
-    const slice = text.slice(m.start, m.start + m.length);
-    out.push(
-      <mark
-        key={i}
-        style={{
-          background: "rgba(0,226,142,0.25)",
-          color: "inherit",
-          borderRadius: "2px",
-          padding: "0 1px",
-          outline: m.isActiveMatch ? "1.5px solid var(--accent)" : "none",
-          outlineOffset: "0px",
-        }}
-      >
-        {slice}
-      </mark>
-    );
-    cursor = m.start + m.length;
-  });
-  if (cursor < text.length) out.push(text.slice(cursor));
-  return <>{out}</>;
-}
+import { renderWithMatches } from "./segment-helpers";
+import type { TranscriptView } from "./types";
 
 export function TranscriptSegment({
   index,
@@ -56,7 +23,7 @@ export function TranscriptSegment({
   translatedFailed: boolean;
   speaker: string | null;
   start: number;
-  view: View;
+  view: TranscriptView;
   onSeek: (sec: number) => void;
   isActive: boolean;
   matches: Array<{ start: number; length: number; isActiveMatch: boolean }>;
@@ -102,14 +69,14 @@ export function TranscriptSegment({
         </div>
 
         {view === "original" ? (
-          <p className="text-[14px] leading-[1.65]" style={{ color: "var(--fg)" }}>
+          <p className="text-[15px] leading-[1.65]" style={{ color: "var(--fg)" }}>
             {renderWithMatches(original, matches)}
           </p>
         ) : null}
 
         {view === "translated" ? (
           <p
-            className="text-[14px] leading-[1.65]"
+            className="text-[15px] leading-[1.65]"
             style={{
               color: translatedFailed ? "var(--muted)" : "var(--fg)",
               fontStyle: translatedFailed ? "italic" : "normal",
@@ -120,11 +87,20 @@ export function TranscriptSegment({
         ) : null}
 
         {view === "sidebyside" ? (
-          <div className="grid grid-cols-2 gap-4">
-            <p className="text-[13px] leading-[1.6]" style={{ color: "var(--fg)" }}>{original}</p>
+          <div className="grid grid-cols-2 gap-5">
+            <p className="text-[14px] leading-[1.65]" style={{ color: "var(--fg)" }}>{original}</p>
             <p
-              className="text-[13px] leading-[1.6] italic"
-              style={{ color: translatedFailed ? "var(--danger)" : "var(--muted)" }}
+              className={`text-[14px] leading-[1.65] pl-3 ${translated && !translatedFailed ? "" : "italic"}`}
+              style={{
+                color: translatedFailed
+                  ? "var(--danger)"
+                  : translated
+                    ? "var(--fg)"
+                    : "var(--muted)",
+                borderLeft: `2px solid color-mix(in srgb, ${
+                  translatedFailed ? "var(--danger)" : "var(--accent)"
+                } ${translated && !translatedFailed ? "45%" : "25%"}, transparent)`,
+              }}
             >
               {translated ?? (translatedFailed ? "Translation failed for this segment" : "—")}
             </p>

@@ -28,7 +28,6 @@ type PatchBody = {
   folderId?: string | null;
   segments?: unknown;
   text?: string;
-  status?: string;
   actionsState?: Record<string, boolean>;
 };
 
@@ -47,7 +46,6 @@ export async function PATCH(req: Request, ctx: Params): Promise<Response> {
   if (body.folderId !== undefined) data.folderId = body.folderId;
   if (body.segments !== undefined) data.segments = JSON.stringify(body.segments);
   if (typeof body.text === "string") data.text = body.text;
-  if (typeof body.status === "string") data.status = body.status;
   if (body.actionsState !== undefined) {
     if (!isValidActionsState(body.actionsState)) {
       return NextResponse.json({ error: "invalid actionsState" }, { status: 400 });

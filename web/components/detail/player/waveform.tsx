@@ -1,9 +1,10 @@
 // web/components/detail/player/waveform.tsx
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 import type { MutableRefObject } from "react";
+import { WaveformSkeleton } from "./waveform-skeleton";
 
 type Ctl = {
   play: () => void;
@@ -38,6 +39,7 @@ export function Waveform({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WaveSurfer | null>(null);
+  const [ready, setReady] = useState(false);
   const callbacksRef = useRef<Callbacks>({
     onReady,
     onTimeUpdate,
@@ -93,7 +95,10 @@ export function Waveform({
       });
       wsRef.current = ws;
 
-      ws.on("ready", () => callbacksRef.current.onReady(ws.getDuration()));
+      ws.on("ready", () => {
+        setReady(true);
+        callbacksRef.current.onReady(ws.getDuration());
+      });
       ws.on("audioprocess", () => callbacksRef.current.onTimeUpdate(ws.getCurrentTime()));
       ws.on("seeking", () => callbacksRef.current.onTimeUpdate(ws.getCurrentTime()));
       ws.on("play", () => callbacksRef.current.onPlayStateChange(true));
@@ -114,6 +119,7 @@ export function Waveform({
     return () => {
       cancelled = true;
       waveRef.current = null;
+      setReady(false);
       if (wsRef.current) {
         wsRef.current.destroy();
         wsRef.current = null;
@@ -126,5 +132,19 @@ export function Waveform({
     wsRef.current?.setPlaybackRate(speed, false);
   }, [speed]);
 
-  return <div ref={containerRef} className="relative h-[44px] cursor-pointer" />;
+  return (
+    <div className="relative h-[44px]">
+      <div
+        ref={containerRef}
+        className="absolute inset-0 cursor-pointer transition-opacity duration-[220ms] ease-out"
+        style={{ opacity: ready ? 1 : 0 }}
+      />
+      <div
+        className="absolute inset-0 transition-opacity duration-[220ms] ease-out"
+        style={{ opacity: ready ? 0 : 1, pointerEvents: ready ? "none" : "auto" }}
+      >
+        {!ready ? <WaveformSkeleton /> : null}
+      </div>
+    </div>
+  );
 }

@@ -103,6 +103,20 @@ export function TranscriptCard({
             {langTag}
           </span>
         </div>
+        {item.status === "processing" ? (
+          <div
+            className="h-1 w-full overflow-hidden rounded-full"
+            style={{ background: "var(--surface-2)" }}
+          >
+            <div
+              className="h-full transition-all duration-300"
+              style={{
+                width: `${Math.max(2, Math.min(100, item.progress ?? 0))}%`,
+                background: "var(--accent)",
+              }}
+            />
+          </div>
+        ) : null}
         <div
           className="font-medium text-[14px] truncate"
           style={{ color: "var(--fg)" }}
