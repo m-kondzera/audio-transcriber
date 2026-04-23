@@ -5,6 +5,7 @@ import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
 import { RowsView } from "./rows-view";
+import { CompactView } from "./compact-view";
 import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import { SearchBar } from "./search-bar";
 import { LayoutToggle, type Layout } from "./layout-toggle";
@@ -172,6 +173,8 @@ export function TranscriptTab({
     [],
   );
 
+  const effectiveLayout: Layout = view === "sidebyside" ? "rows" : layout;
+
   useEffect(() => {
     if (!autoscroll || userScrollPaused || activeIndex < 0) return;
     const container = scrollContainerRef.current;
@@ -243,17 +246,31 @@ export function TranscriptTab({
         />
       ) : null}
 
-      <RowsView
-        segments={segments}
-        translatedByIndex={translatedByIndex}
-        view={view}
-        onSeek={onSeek}
-        activeIndex={activeIndex}
-        matchesBySegment={matchesBySegment}
-        activeMatchIndex={activeMatchIndex}
-        allMatches={allMatches}
-        registerSegmentRef={registerSegmentRef}
-      />
+      {effectiveLayout === "rows" ? (
+        <RowsView
+          segments={segments}
+          translatedByIndex={translatedByIndex}
+          view={view}
+          onSeek={onSeek}
+          activeIndex={activeIndex}
+          matchesBySegment={matchesBySegment}
+          activeMatchIndex={activeMatchIndex}
+          allMatches={allMatches}
+          registerSegmentRef={registerSegmentRef}
+        />
+      ) : (
+        <CompactView
+          segments={segments}
+          translatedByIndex={translatedByIndex}
+          view={view}
+          onSeek={onSeek}
+          activeIndex={activeIndex}
+          matchesBySegment={matchesBySegment}
+          activeMatchIndex={activeMatchIndex}
+          allMatches={allMatches}
+          registerSegmentRef={registerSegmentRef}
+        />
+      )}
       {autoscroll && userScrollPaused ? (
         <ResumeAutoscrollPill onClick={() => setUserScrollPaused(false)} />
       ) : null}
