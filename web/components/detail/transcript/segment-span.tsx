@@ -39,7 +39,12 @@ export function SegmentSpan({
       ref={(el) => { registerRef(index, el); }}
       onClick={handleSpanClick}
       data-segment-index={index}
-      className="seg-span group/seg cursor-pointer rounded-md transition-colors"
+      className={[
+        "seg-span group/seg cursor-pointer rounded-md transition-colors",
+        isActive
+          ? "bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_16%,transparent)]"
+          : "hover:bg-[color-mix(in_srgb,var(--surface-2)_60%,transparent)]",
+      ].join(" ")}
       style={{
         padding: "1px 4px",
         WebkitBoxDecorationBreak: "clone",
@@ -63,6 +68,13 @@ export function SegmentSpan({
             style={isActive ? { opacity: 1 } : undefined}
           />
           {formatDuration(start)}
+          {isActive ? (
+            <span
+              aria-hidden
+              className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"
+              style={{ background: "var(--accent)" }}
+            />
+          ) : null}
         </button>
       </span>
       {"​"}
