@@ -1,0 +1,80 @@
+"use client";
+
+import { Play } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
+import { formatDuration } from "@/lib/format";
+import { renderWithMatches } from "./segment-helpers";
+
+export function SegmentSpan({
+  index,
+  start,
+  text,
+  matches,
+  translatedFailed,
+  isActive,
+  onSeek,
+  registerRef,
+}: {
+  index: number;
+  start: number;
+  text: string;
+  matches: Array<{ start: number; length: number; isActiveMatch: boolean }>;
+  translatedFailed: boolean;
+  isActive: boolean;
+  onSeek: (sec: number) => void;
+  registerRef: (index: number, el: HTMLElement | null) => void;
+}) {
+  const handleSpanClick = () => {
+    const sel = window.getSelection();
+    if (sel && sel.toString().length > 0) return;
+    onSeek(start);
+  };
+  const handleChipClick = (e: MouseEvent) => {
+    e.stopPropagation();
+    onSeek(start);
+  };
+
+  return (
+    <span
+      ref={(el) => { registerRef(index, el); }}
+      onClick={handleSpanClick}
+      data-segment-index={index}
+      className="seg-span group/seg cursor-pointer rounded-md transition-colors"
+      style={{
+        padding: "1px 4px",
+        WebkitBoxDecorationBreak: "clone",
+        boxDecorationBreak: "clone",
+      } as React.CSSProperties}
+    >
+      <span className="relative inline-block align-baseline mr-1">
+        <button
+          type="button"
+          onClick={handleChipClick}
+          aria-label={`Jump to ${formatDuration(start)}`}
+          className="font-mono text-[10.5px] tabular-nums h-5 px-1.5 inline-flex items-center gap-1 rounded transition-colors"
+          style={{
+            background: "var(--surface-2)",
+            color: isActive ? "var(--accent)" : "var(--muted)",
+          }}
+        >
+          <Play
+            size={8}
+            className="opacity-0 group-hover/seg:opacity-100 transition-opacity"
+            style={isActive ? { opacity: 1 } : undefined}
+          />
+          {formatDuration(start)}
+        </button>
+      </span>
+      {"​"}
+      <span
+        style={{
+          color: translatedFailed ? "var(--muted)" : "inherit",
+          fontStyle: translatedFailed ? "italic" : "normal",
+        }}
+      >
+        {renderWithMatches(text, matches) as ReactNode}
+      </span>
+      {" "}
+    </span>
+  );
+}
