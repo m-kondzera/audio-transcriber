@@ -1,7 +1,7 @@
 "use client";
 
 import { Play } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 import { formatDuration } from "@/lib/format";
 import { renderWithMatches } from "./segment-helpers";
 
@@ -72,7 +72,7 @@ export function SegmentSpan({
           fontStyle: translatedFailed ? "italic" : "normal",
         }}
       >
-        {renderWithMatches(text, matches) as ReactNode}
+        {renderWithMatches(text, matches)}
       </span>
       {" "}
     </span>
