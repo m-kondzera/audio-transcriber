@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
@@ -9,8 +9,7 @@ import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import { SearchBar } from "./search-bar";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
 import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
-
-type ViewMode = "original" | "translated" | "sidebyside";
+import type { TranscriptView } from "./types";
 
 export function TranscriptTab({
   segments,
@@ -31,7 +30,7 @@ export function TranscriptTab({
   currentTime: number;
   scrollContainerRef: React.RefObject<HTMLElement | null>;
 }) {
-  const [view, setView] = useState<ViewMode>("original");
+  const [view, setView] = useState<TranscriptView>("original");
   const [query, setQuery] = useState("");
   const [autoscroll, setAutoscroll] = useState<boolean>(false);
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -50,7 +49,7 @@ export function TranscriptTab({
     } catch {}
   };
 
-  const ensureIfNeeded = (next: ViewMode) => {
+  const ensureIfNeeded = (next: TranscriptView) => {
     setView(next);
     if (next !== "original") translation.ensureSegments().catch(() => {});
   };
@@ -148,9 +147,12 @@ export function TranscriptTab({
   const suppressScrollUntilRef = useRef<number>(0);
   const [userScrollPaused, setUserScrollPaused] = useState(false);
 
-  const registerSegmentRef = (index: number, el: HTMLElement | null) => {
-    segmentRefs.current[index] = el;
-  };
+  const registerSegmentRef = useCallback(
+    (index: number, el: HTMLElement | null) => {
+      segmentRefs.current[index] = el;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!autoscroll || userScrollPaused || activeIndex < 0) return;
@@ -184,7 +186,7 @@ export function TranscriptTab({
     if (!autoscroll) setUserScrollPaused(false);
   }, [autoscroll]);
 
-  const items: TabItem<ViewMode>[] = [
+  const items: TabItem<TranscriptView>[] = [
     { id: "original",   label: "Original",     sub: (sourceLang ?? "—").toUpperCase() },
     { id: "translated", label: "Translation",  sub: targetLang.toUpperCase() },
     { id: "sidebyside", label: "Side-by-side", sub: `${(sourceLang ?? "—").toUpperCase()} · ${targetLang.toUpperCase()}` },
