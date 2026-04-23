@@ -82,6 +82,7 @@ export function SegmentSpan({
         </button>
         <button
           type="button"
+          tabIndex={-1}
           onClick={handleCopyClick}
           aria-label="Copy segment text"
           title="Copy"
