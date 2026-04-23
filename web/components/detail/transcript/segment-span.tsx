@@ -46,7 +46,7 @@ export function SegmentSpan({
       className={[
         "seg-span group/seg cursor-pointer rounded-md transition-colors",
         isActive
-          ? "bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_16%,transparent)]"
+          ? "bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_38%,transparent)]"
           : "hover:bg-[color-mix(in_srgb,var(--surface-2)_60%,transparent)]",
       ].join(" ")}
       style={{
@@ -62,8 +62,13 @@ export function SegmentSpan({
           aria-label={`Jump to ${formatDuration(start)}`}
           className="font-mono text-[10.5px] tabular-nums h-5 px-1.5 inline-flex items-center gap-1 rounded transition-colors"
           style={{
-            background: "var(--surface-2)",
+            background: isActive
+              ? "color-mix(in srgb, var(--accent) 22%, var(--surface-2))"
+              : "var(--surface-2)",
             color: isActive ? "var(--accent)" : "var(--muted)",
+            boxShadow: isActive
+              ? "0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent)"
+              : undefined,
           }}
         >
           <Play
@@ -75,7 +80,7 @@ export function SegmentSpan({
           {isActive ? (
             <span
               aria-hidden
-              className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"
+              className="ml-0.5 inline-block h-2 w-2 rounded-full motion-safe:animate-pulse"
               style={{ background: "var(--accent)" }}
             />
           ) : null}
