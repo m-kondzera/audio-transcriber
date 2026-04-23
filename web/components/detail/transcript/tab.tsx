@@ -7,6 +7,7 @@ import { TranslationBanner } from "./translation-banner";
 import { RowsView } from "./rows-view";
 import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import { SearchBar } from "./search-bar";
+import { LayoutToggle, type Layout } from "./layout-toggle";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
 import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
 import type { TranscriptView } from "./types";
@@ -46,6 +47,23 @@ export function TranscriptTab({
     setAutoscroll(next);
     try {
       window.localStorage.setItem("scribe.detail.autoscroll", String(next));
+    } catch {}
+  };
+
+  const [layout, setLayout] = useState<Layout>("compact");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("scribe.detail.transcriptLayout");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (raw === "compact" || raw === "rows") setLayout(raw);
+    } catch {}
+  }, []);
+
+  const handleLayoutChange = (next: Layout) => {
+    setLayout(next);
+    try {
+      window.localStorage.setItem("scribe.detail.transcriptLayout", next);
     } catch {}
   };
 
@@ -197,6 +215,11 @@ export function TranscriptTab({
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         <Tabs items={items} active={view} onChange={ensureIfNeeded} variant="segment-sub" />
         <div className="flex-1" />
+        <LayoutToggle
+          layout={layout}
+          onChange={handleLayoutChange}
+          forcedRows={view === "sidebyside"}
+        />
         <AutoscrollToggle enabled={autoscroll} onChange={handleAutoscrollChange} />
         <SearchBar
           query={query}
