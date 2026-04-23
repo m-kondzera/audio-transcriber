@@ -148,6 +148,26 @@ body {
 .waveform-bar.past   { fill: var(--accent); }
 .waveform-bar.future { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
 
+/* Waveform loading skeleton */
+@keyframes waveformShimmerSweep {
+  0%   { transform: translateX(-60%); }
+  100% { transform: translateX(220%); }
+}
+@keyframes waveformBarBreathe {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+.waveform-shimmer-sweep {
+  animation: waveformShimmerSweep 1.8s ease-in-out infinite;
+}
+.waveform-bar-breathe {
+  animation: waveformBarBreathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waveform-shimmer-sweep,
+  .waveform-bar-breathe { animation: none; }
+}
+
 /* Glass panels — legacy alias preserved until slice 2 lands */
 @layer utilities {
   .glass-panel {
