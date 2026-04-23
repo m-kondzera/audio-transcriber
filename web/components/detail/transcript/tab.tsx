@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Segment } from "@/lib/segments";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { TranslationBanner } from "./translation-banner";
-import { TranscriptSegment } from "./segment";
+import { RowsView } from "./rows-view";
 import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import { SearchBar } from "./search-bar";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
@@ -144,9 +144,13 @@ export function TranscriptTab({
     return lo;
   }, [segments, currentTime]);
 
-  const segmentRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const segmentRefs = useRef<Array<HTMLElement | null>>([]);
   const suppressScrollUntilRef = useRef<number>(0);
   const [userScrollPaused, setUserScrollPaused] = useState(false);
+
+  const registerSegmentRef = (index: number, el: HTMLElement | null) => {
+    segmentRefs.current[index] = el;
+  };
 
   useEffect(() => {
     if (!autoscroll || userScrollPaused || activeIndex < 0) return;
@@ -214,37 +218,17 @@ export function TranscriptTab({
         />
       ) : null}
 
-      <div className="space-y-1">
-        {segments.map((s, originalIndex) => {
-          const t = translatedByIndex.get(originalIndex);
-          const segMatches = matchesBySegment.get(originalIndex) ?? [];
-          return (
-            <div
-              key={`${originalIndex}-${s.start}`}
-              ref={(el) => { segmentRefs.current[originalIndex] = el; }}
-            >
-              <TranscriptSegment
-                index={originalIndex}
-                original={s.text}
-                translated={t?.text ?? null}
-                translatedFailed={!!t?.failed}
-                speaker={s.speaker ?? null}
-                start={s.start}
-                view={view}
-                onSeek={onSeek}
-                isActive={originalIndex === activeIndex}
-                matches={segMatches.map((m) => {
-                  const isActive =
-                    activeMatchIndex >= 0 &&
-                    allMatches[activeMatchIndex]?.segmentIndex === originalIndex &&
-                    allMatches[activeMatchIndex]?.start === m.start;
-                  return { ...m, isActiveMatch: isActive };
-                })}
-              />
-            </div>
-          );
-        })}
-      </div>
+      <RowsView
+        segments={segments}
+        translatedByIndex={translatedByIndex}
+        view={view}
+        onSeek={onSeek}
+        activeIndex={activeIndex}
+        matchesBySegment={matchesBySegment}
+        activeMatchIndex={activeMatchIndex}
+        allMatches={allMatches}
+        registerSegmentRef={registerSegmentRef}
+      />
       {autoscroll && userScrollPaused ? (
         <ResumeAutoscrollPill onClick={() => setUserScrollPaused(false)} />
       ) : null}
