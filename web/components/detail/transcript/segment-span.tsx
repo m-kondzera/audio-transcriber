@@ -1,6 +1,6 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Copy, Play } from "lucide-react";
 import type { MouseEvent } from "react";
 import { formatDuration } from "@/lib/format";
 import { renderWithMatches } from "./segment-helpers";
@@ -32,6 +32,10 @@ export function SegmentSpan({
   const handleChipClick = (e: MouseEvent) => {
     e.stopPropagation();
     onSeek(start);
+  };
+  const handleCopyClick = async (e: MouseEvent) => {
+    e.stopPropagation();
+    try { await navigator.clipboard.writeText(text); } catch {}
   };
 
   return (
@@ -75,6 +79,16 @@ export function SegmentSpan({
               style={{ background: "var(--accent)" }}
             />
           ) : null}
+        </button>
+        <button
+          type="button"
+          onClick={handleCopyClick}
+          aria-label="Copy segment text"
+          title="Copy"
+          className="absolute left-full top-1/2 -translate-y-1/2 ml-1 h-5 w-5 flex items-center justify-center rounded opacity-0 pointer-events-none transition-opacity group-hover/seg:opacity-100 group-hover/seg:pointer-events-auto"
+          style={{ background: "var(--surface-2)", color: "var(--muted)" }}
+        >
+          <Copy size={10} />
         </button>
       </span>
       {"​"}
