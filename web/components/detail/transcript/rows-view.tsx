@@ -3,8 +3,7 @@
 import type { Segment } from "@/lib/segments";
 import type { TranslatedSegment } from "@/lib/translation";
 import { TranscriptSegment } from "./segment";
-
-type View = "original" | "translated" | "sidebyside";
+import type { TranscriptView } from "./types";
 
 export function RowsView({
   segments,
@@ -19,7 +18,7 @@ export function RowsView({
 }: {
   segments: Segment[];
   translatedByIndex: Map<number, TranslatedSegment>;
-  view: View;
+  view: TranscriptView;
   onSeek: (sec: number) => void;
   activeIndex: number;
   matchesBySegment: Map<number, Array<{ start: number; length: number }>>;
