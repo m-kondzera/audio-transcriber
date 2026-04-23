@@ -3,8 +3,7 @@
 import { Copy, Play } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 import { renderWithMatches } from "./segment-helpers";
-
-type View = "original" | "translated" | "sidebyside";
+import type { TranscriptView } from "./types";
 
 export function TranscriptSegment({
   index,
@@ -24,7 +23,7 @@ export function TranscriptSegment({
   translatedFailed: boolean;
   speaker: string | null;
   start: number;
-  view: View;
+  view: TranscriptView;
   onSeek: (sec: number) => void;
   isActive: boolean;
   matches: Array<{ start: number; length: number; isActiveMatch: boolean }>;
