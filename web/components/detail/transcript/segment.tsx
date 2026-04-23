@@ -87,11 +87,20 @@ export function TranscriptSegment({
         ) : null}
 
         {view === "sidebyside" ? (
-          <div className="grid grid-cols-2 gap-4">
-            <p className="text-[14px] leading-[1.6]" style={{ color: "var(--fg)" }}>{original}</p>
+          <div className="grid grid-cols-2 gap-5">
+            <p className="text-[14px] leading-[1.65]" style={{ color: "var(--fg)" }}>{original}</p>
             <p
-              className="text-[14px] leading-[1.6] italic"
-              style={{ color: translatedFailed ? "var(--danger)" : "var(--muted)" }}
+              className={`text-[14px] leading-[1.65] pl-3 ${translated && !translatedFailed ? "" : "italic"}`}
+              style={{
+                color: translatedFailed
+                  ? "var(--danger)"
+                  : translated
+                    ? "var(--fg)"
+                    : "var(--muted)",
+                borderLeft: `2px solid color-mix(in srgb, ${
+                  translatedFailed ? "var(--danger)" : "var(--accent)"
+                } ${translated && !translatedFailed ? "45%" : "25%"}, transparent)`,
+              }}
             >
               {translated ?? (translatedFailed ? "Translation failed for this segment" : "—")}
             </p>
