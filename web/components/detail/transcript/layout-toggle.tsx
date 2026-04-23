@@ -17,6 +17,8 @@ export function LayoutToggle({
   const effective: Layout = forcedRows ? "rows" : layout;
   return (
     <div
+      role="group"
+      aria-label="Transcript layout"
       className="flex p-0.5 rounded-lg"
       style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
       title={forcedRows ? "Side-by-side always uses rows" : undefined}
