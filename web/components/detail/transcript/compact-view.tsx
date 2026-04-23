@@ -53,8 +53,8 @@ export function CompactView({
       className="max-w-[72ch] text-[15px] leading-[1.7]"
       style={{ color: "var(--fg)" }}
     >
-      {groups.map((group, gi) => (
-        <p key={gi} className="mb-5">
+      {groups.map((group) => (
+        <p key={group.items[0].index} className="mb-5">
           {group.speaker ? (
             <span
               className="block mb-1 text-[10.5px] font-mono font-semibold uppercase tracking-wide"
@@ -73,6 +73,8 @@ export function CompactView({
                 allMatches[activeMatchIndex]?.start === m.start;
               return { ...m, isActiveMatch };
             });
+            // view is narrowed to "original" | "translated" in practice —
+            // effectiveLayout in tab.tsx forces Rows when view === "sidebyside".
             const text =
               view === "translated" ? (t?.text ?? segment.text) : segment.text;
             const translatedFailed = view === "translated" && !!t?.failed;
