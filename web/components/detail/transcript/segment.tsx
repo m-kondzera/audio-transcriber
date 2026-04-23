@@ -69,14 +69,14 @@ export function TranscriptSegment({
         </div>
 
         {view === "original" ? (
-          <p className="text-[14px] leading-[1.65]" style={{ color: "var(--fg)" }}>
+          <p className="text-[15px] leading-[1.65]" style={{ color: "var(--fg)" }}>
             {renderWithMatches(original, matches)}
           </p>
         ) : null}
 
         {view === "translated" ? (
           <p
-            className="text-[14px] leading-[1.65]"
+            className="text-[15px] leading-[1.65]"
             style={{
               color: translatedFailed ? "var(--muted)" : "var(--fg)",
               fontStyle: translatedFailed ? "italic" : "normal",
@@ -88,9 +88,9 @@ export function TranscriptSegment({
 
         {view === "sidebyside" ? (
           <div className="grid grid-cols-2 gap-4">
-            <p className="text-[13px] leading-[1.6]" style={{ color: "var(--fg)" }}>{original}</p>
+            <p className="text-[14px] leading-[1.6]" style={{ color: "var(--fg)" }}>{original}</p>
             <p
-              className="text-[13px] leading-[1.6] italic"
+              className="text-[14px] leading-[1.6] italic"
               style={{ color: translatedFailed ? "var(--danger)" : "var(--muted)" }}
             >
               {translated ?? (translatedFailed ? "Translation failed for this segment" : "—")}

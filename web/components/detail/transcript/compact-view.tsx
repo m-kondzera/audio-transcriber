@@ -50,7 +50,7 @@ export function CompactView({
 
   return (
     <article
-      className="text-[15px] leading-[1.7]"
+      className="text-[16px] leading-[1.7]"
       style={{ color: "var(--fg)" }}
     >
       {groups.map((group) => (
