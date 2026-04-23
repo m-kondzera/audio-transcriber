@@ -8,6 +8,7 @@ import { TranscriptSegment } from "./segment";
 import { AutoscrollToggle, ResumeAutoscrollPill } from "./autoscroll-toggle";
 import { SearchBar } from "./search-bar";
 import type { TranslationHook, TranslatedSegment } from "@/lib/translation";
+import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
 
 type ViewMode = "original" | "translated" | "sidebyside";
 
@@ -33,6 +34,7 @@ export function TranscriptTab({
   const [view, setView] = useState<ViewMode>("original");
   const [query, setQuery] = useState("");
   const [autoscroll, setAutoscroll] = useState<boolean>(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     try {
@@ -96,7 +98,10 @@ export function TranscriptTab({
     if (!el || !container) return;
     const target = el.offsetTop - container.clientHeight / 3;
     suppressScrollUntilRef.current = Date.now() + 200;
-    container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+    container.scrollTo({
+      top: Math.max(0, target),
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
   };
 
   const nextMatch = () => {
@@ -150,8 +155,11 @@ export function TranscriptTab({
     if (!container || !el) return;
     const target = el.offsetTop - container.clientHeight / 3;
     suppressScrollUntilRef.current = Date.now() + 200;
-    container.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
-  }, [activeIndex, autoscroll, userScrollPaused, scrollContainerRef]);
+    container.scrollTo({
+      top: Math.max(0, target),
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }, [activeIndex, autoscroll, userScrollPaused, scrollContainerRef, prefersReducedMotion]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
