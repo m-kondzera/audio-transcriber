@@ -75,11 +75,13 @@ export function SummaryTab({
                   try { await translation.ensureInsights(); } catch { /* ignored */ }
                 }
               }}
-              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition-colors"
+              className={
+                "h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer " +
+                (translated
+                  ? "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_26%,transparent)]"
+                  : "bg-[var(--surface)] hover:bg-[var(--surface-2)]")
+              }
               style={{
-                background: translated
-                  ? "color-mix(in srgb, var(--accent) 14%, transparent)"
-                  : "var(--surface)",
                 border: "1px solid var(--border)",
                 color: translated ? "var(--accent)" : "var(--muted)",
               }}
@@ -90,9 +92,8 @@ export function SummaryTab({
             <button
               type="button"
               onClick={onRegenerate}
-              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-medium hover:bg-[var(--surface-2)]"
+              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer bg-[var(--surface)] hover:bg-[var(--surface-2)]"
               style={{
-                background: "var(--surface)",
                 border: "1px solid var(--border)",
                 color: "var(--muted)",
               }}

@@ -18,7 +18,7 @@ export function TransportButton({
       disabled={disabled}
       title={title}
       aria-label={title}
-      className="h-9 w-9 flex items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+      className="h-9 w-9 flex items-center justify-center rounded-lg transition-colors cursor-pointer hover:bg-[var(--surface-2)] disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed"
       style={{ color: "var(--muted)" }}
     >
       {icon}

@@ -33,12 +33,13 @@ export function TableView({
       <div
         className="grid items-center gap-6 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em]"
         style={{
-          gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
+          gridTemplateColumns: "1fr 80px 80px 80px 140px 100px 40px",
           color: "var(--muted)",
           borderBottom: "1px solid var(--border)",
         }}
       >
         <div>Title</div>
+        <div>Status</div>
         <div className="text-right">Lang</div>
         <div className="text-right">Dur</div>
         <div>Folder</div>
@@ -62,7 +63,7 @@ export function TableView({
             onClick={handleRowClick}
             className="w-full grid items-center gap-6 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group cursor-pointer"
             style={{
-              gridTemplateColumns: "1fr 80px 80px 140px 100px 40px",
+              gridTemplateColumns: "1fr 80px 80px 80px 140px 100px 40px",
               borderBottom: isLast ? "none" : "1px solid var(--border)",
               color: "var(--fg)",
             }}
@@ -88,21 +89,32 @@ export function TableView({
                   {r.title}
                 </Link>
               )}
-              <StatusBadge status={r.status} />
+            </div>
+            <div className="min-w-0">
               {r.status === "processing" ? (
-                <div
-                  className="mt-1 h-0.5 w-16 overflow-hidden rounded-full"
-                  style={{ background: "var(--surface-2)" }}
-                >
+                <div className="flex items-center gap-1.5">
                   <div
-                    className="h-full"
-                    style={{
-                      width: `${Math.max(2, Math.min(100, r.progress ?? 0))}%`,
-                      background: "var(--accent)",
-                    }}
-                  />
+                    className="h-0.5 flex-1 overflow-hidden rounded-full"
+                    style={{ background: "var(--surface-2)" }}
+                  >
+                    <div
+                      className="h-full transition-all duration-300"
+                      style={{
+                        width: `${Math.max(2, Math.min(100, r.progress ?? 0))}%`,
+                        background: "var(--accent)",
+                      }}
+                    />
+                  </div>
+                  <span
+                    className="font-mono text-[9.5px] tabular-nums"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    {Math.round(r.progress ?? 0)}%
+                  </span>
                 </div>
-              ) : null}
+              ) : (
+                <StatusBadge status={r.status} />
+              )}
             </div>
             <div
               className="text-right font-mono text-[11px]"

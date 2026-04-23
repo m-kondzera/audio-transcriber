@@ -1,8 +1,9 @@
 "use client";
 
-import { Copy, Play } from "lucide-react";
+import { Check, Copy, Play, X } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 import { renderWithMatches } from "./segment-helpers";
+import { useCopyFeedback } from "../use-copy-feedback";
 import type { TranscriptView } from "./types";
 
 export function TranscriptSegment({
@@ -29,7 +30,17 @@ export function TranscriptSegment({
   matches: Array<{ start: number; length: number; isActiveMatch: boolean }>;
 }) {
   void index;
-  const copy = async (s: string) => { try { await navigator.clipboard.writeText(s); } catch {} };
+  const { copy, status: copyStatus } = useCopyFeedback();
+  const CopyIcon = copyStatus === "copied" ? Check : copyStatus === "failed" ? X : Copy;
+  const copyColor =
+    copyStatus === "copied"
+      ? "var(--accent)"
+      : copyStatus === "failed"
+      ? "var(--danger)"
+      : "var(--muted)";
+  const copyTitle =
+    copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Copy failed" : "Copy";
+  const copyActive = copyStatus !== "idle";
   const handleRowClick = () => {
     const sel = window.getSelection();
     if (sel && sel.toString().length > 0) return;
@@ -108,19 +119,31 @@ export function TranscriptSegment({
         ) : null}
       </div>
 
-      <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+      <div
+        className={
+          "transition-opacity flex gap-1 " +
+          (copyActive ? "opacity-100" : "opacity-0 group-hover:opacity-100")
+        }
+      >
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             copy(view === "translated" ? (translated ?? original) : original);
           }}
-          className="h-6 w-6 flex items-center justify-center rounded hover:bg-[var(--surface-2)]"
-          style={{ color: "var(--muted)" }}
-          title="Copy"
-          aria-label="Copy segment"
+          className={
+            "h-6 w-6 flex items-center justify-center rounded cursor-pointer transition-colors " +
+            (copyStatus === "copied"
+              ? "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)]"
+              : copyStatus === "failed"
+              ? "bg-[color-mix(in_srgb,var(--danger)_14%,transparent)]"
+              : "hover:bg-[var(--surface-2)]")
+          }
+          style={{ color: copyColor }}
+          title={copyTitle}
+          aria-label={copyTitle === "Copy" ? "Copy segment" : copyTitle}
         >
-          <Copy size={11} />
+          <CopyIcon size={11} />
         </button>
       </div>
     </div>

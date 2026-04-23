@@ -117,7 +117,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={onBack}
-            className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"
+            className="h-8 w-8 flex items-center justify-center rounded-lg cursor-pointer hover:bg-[var(--surface-2)]"
             style={{ color: "var(--muted)" }}
             aria-label="Back"
           >
@@ -126,7 +126,7 @@ export function PlayerBar({
         ) : (
           <Link
             href="/library"
-            className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-[var(--surface-2)]"
+            className="h-8 w-8 flex items-center justify-center rounded-lg cursor-pointer hover:bg-[var(--surface-2)]"
             style={{ color: "var(--muted)" }}
             aria-label="Back to library"
           >
@@ -135,7 +135,7 @@ export function PlayerBar({
         )}
         <div className="min-w-0">
           <div
-            className="font-serif text-[19px] leading-tight truncate"
+            className="text-[18px] font-semibold leading-tight tracking-tight truncate"
             style={{ color: "var(--fg)" }}
           >
             {title}
@@ -161,9 +161,8 @@ export function PlayerBar({
             <button
               type="button"
               onClick={openMove}
-              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[12px] font-medium transition-colors hover:bg-[var(--surface-2)]"
+              className="h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer bg-[var(--surface-2)] hover:bg-[var(--border)]"
               style={{
-                background: "var(--surface-2)",
                 border: "1px solid var(--border)",
                 color: "var(--fg)",
               }}
@@ -194,7 +193,7 @@ export function PlayerBar({
             type="button"
             onClick={onTogglePlay}
             disabled={playbackDisabled}
-            className="h-11 w-11 flex items-center justify-center rounded-full transition-all hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed"
+            className="h-11 w-11 flex items-center justify-center rounded-full transition-all cursor-pointer hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed"
             style={{
               background: "var(--accent)",
               color: "var(--accent-fg)",

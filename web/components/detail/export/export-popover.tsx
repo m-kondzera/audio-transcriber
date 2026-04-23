@@ -54,11 +54,14 @@ export function ExportQuickPopover({ transcriptId }: { transcriptId: string }) {
         <button
           type="button"
           onClick={toggle}
-          className="h-8 flex items-center gap-1.5 rounded-lg text-[12px] font-semibold px-2.5 transition-all"
+          className={
+            "h-8 flex items-center gap-1.5 rounded-lg text-[12px] font-semibold px-2.5 transition-all cursor-pointer " +
+            (open
+              ? ""
+              : "bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface-2))] hover:bg-[color-mix(in_srgb,var(--accent)_22%,var(--surface-2))]")
+          }
           style={{
-            background: open
-              ? "var(--accent)"
-              : "color-mix(in srgb, var(--accent) 12%, var(--surface-2))",
+            background: open ? "var(--accent)" : undefined,
             border: open
               ? "1px solid var(--accent)"
               : "1px solid color-mix(in srgb, var(--accent) 35%, var(--border))",
@@ -102,7 +105,7 @@ export function ExportQuickPopover({ transcriptId }: { transcriptId: string }) {
                   key={t.id}
                   type="button"
                   onClick={() => setContent(t.id as ContentMode)}
-                  className="flex-1 h-7 rounded text-[11px] font-semibold transition-all flex items-center justify-center gap-1"
+                  className="flex-1 h-7 rounded text-[11px] font-semibold transition-all cursor-pointer flex items-center justify-center gap-1"
                   style={{
                     background: active ? "var(--surface)" : "transparent",
                     color: active ? "var(--fg)" : "var(--muted)",
@@ -138,7 +141,7 @@ export function ExportQuickPopover({ transcriptId }: { transcriptId: string }) {
               key={id}
               type="button"
               onClick={() => download(id)}
-              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] hover:bg-[var(--surface-2)] transition-colors"
+              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
               style={{ color: "var(--fg)" }}
             >
               <Icon size={13} style={{ color: "var(--muted)" }} />

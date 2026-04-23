@@ -55,11 +55,11 @@ function Seg({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex items-center gap-1.5 h-7 px-2 rounded-md text-[11.5px] font-medium transition-all ${active ? "" : "hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"}`}
+      className={`flex items-center gap-1.5 h-7 px-2 rounded-md text-[11.5px] font-medium transition-all cursor-pointer ${active ? "" : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"}`}
       style={
         active
           ? { background: "var(--surface-2)", color: "var(--fg)" }
-          : { color: "var(--muted)" }
+          : undefined
       }
     >
       {icon}

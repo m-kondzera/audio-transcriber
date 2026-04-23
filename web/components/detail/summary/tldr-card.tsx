@@ -1,8 +1,9 @@
 // web/components/detail/summary/tldr-card.tsx
 "use client";
 
-import { ChevronDown, ChevronUp, Copy, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, Sparkles, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useCopyFeedback } from "../use-copy-feedback";
 
 type Mode = "tldr" | "brief" | "full";
 
@@ -22,13 +23,21 @@ export function TldrCard({
   );
   const briefCutoff = 2;
   const briefText = paragraphs.slice(0, briefCutoff).join("\n\n");
-  const text = mode === "tldr" ? short : mode === "brief" ? briefText : (long as string);
+  const fullText = hasLong ? (long as string) : short;
+  const text = mode === "tldr" ? short : mode === "brief" ? briefText : fullText;
   const isClamped = mode === "brief" && paragraphs.length > briefCutoff;
   const wordCount = text.trim().split(/\s+/).length;
 
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); } catch {}
-  };
+  const { copy, status: copyStatus } = useCopyFeedback();
+  const CopyIcon = copyStatus === "copied" ? Check : copyStatus === "failed" ? X : Copy;
+  const copyColor =
+    copyStatus === "copied"
+      ? "var(--accent)"
+      : copyStatus === "failed"
+      ? "var(--danger)"
+      : "var(--muted)";
+  const copyTitle =
+    copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Copy failed" : "Copy";
 
   return (
     <div
@@ -104,11 +113,8 @@ export function TldrCard({
           <button
             type="button"
             onClick={() => setMode("full")}
-            className="h-7 px-2.5 rounded-md text-[11.5px] font-semibold flex items-center gap-1 transition-colors"
-            style={{
-              background: "color-mix(in srgb, var(--accent) 14%, transparent)",
-              color: "var(--accent)",
-            }}
+            className="h-7 px-2.5 rounded-md text-[11.5px] font-semibold flex items-center gap-1 transition-colors cursor-pointer bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_26%,transparent)]"
+            style={{ color: "var(--accent)" }}
           >
             <ChevronDown size={11} />
             Read full summary
@@ -118,7 +124,7 @@ export function TldrCard({
           <button
             type="button"
             onClick={() => setMode("tldr")}
-            className="h-7 px-2.5 rounded-md text-[11.5px] font-semibold flex items-center gap-1 transition-colors hover:bg-[var(--surface-2)]"
+            className="h-7 px-2.5 rounded-md text-[11.5px] font-semibold flex items-center gap-1 transition-colors cursor-pointer hover:bg-[var(--surface-2)]"
             style={{ color: "var(--muted)" }}
           >
             <ChevronUp size={11} />
@@ -128,14 +134,24 @@ export function TldrCard({
         <div className="flex-1" />
         <button
           type="button"
-          onClick={copy}
-          className="h-7 w-7 flex items-center justify-center rounded-md hover:bg-[var(--surface-2)]"
-          style={{ color: "var(--muted)" }}
-          title="Copy"
-          aria-label="Copy summary"
+          onClick={() => copy(text)}
+          className={
+            "h-7 w-7 flex items-center justify-center rounded-md cursor-pointer transition-colors " +
+            (copyStatus === "copied"
+              ? "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)]"
+              : copyStatus === "failed"
+              ? "bg-[color-mix(in_srgb,var(--danger)_14%,transparent)]"
+              : "hover:bg-[var(--surface-2)]")
+          }
+          style={{ color: copyColor }}
+          title={copyTitle}
+          aria-label={copyTitle === "Copy" ? "Copy summary" : copyTitle}
         >
-          <Copy size={12} />
+          <CopyIcon size={12} />
         </button>
+        <span className="sr-only" aria-live="polite">
+          {copyStatus === "copied" ? "Copied to clipboard" : copyStatus === "failed" ? "Copy failed" : ""}
+        </span>
       </div>
     </div>
   );
@@ -154,11 +170,17 @@ function LenTab({
     <button
       type="button"
       onClick={onClick}
-      className="h-6 px-2.5 rounded text-[10.5px] font-semibold font-mono uppercase tracking-wider transition-all"
-      style={{
-        background: active ? "var(--accent)" : "transparent",
-        color: active ? "var(--accent-fg)" : "var(--muted)",
-      }}
+      className={
+        "h-6 px-2.5 rounded text-[10.5px] font-semibold font-mono uppercase tracking-wider transition-all cursor-pointer " +
+        (active
+          ? ""
+          : "text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] hover:text-[var(--accent)]")
+      }
+      style={
+        active
+          ? { background: "var(--accent)", color: "var(--accent-fg)" }
+          : undefined
+      }
     >
       {label}
     </button>

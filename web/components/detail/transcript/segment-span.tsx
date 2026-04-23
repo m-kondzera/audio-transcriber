@@ -1,9 +1,10 @@
 "use client";
 
-import { Copy, Play } from "lucide-react";
+import { Check, Copy, Play, X } from "lucide-react";
 import type { MouseEvent } from "react";
 import { formatDuration } from "@/lib/format";
 import { renderWithMatches } from "./segment-helpers";
+import { useCopyFeedback } from "../use-copy-feedback";
 
 export function SegmentSpan({
   index,
@@ -33,9 +34,26 @@ export function SegmentSpan({
     e.stopPropagation();
     onSeek(start);
   };
-  const handleCopyClick = async (e: MouseEvent) => {
+  const { copy, status: copyStatus } = useCopyFeedback();
+  const CopyIcon = copyStatus === "copied" ? Check : copyStatus === "failed" ? X : Copy;
+  const copyBg =
+    copyStatus === "copied"
+      ? "color-mix(in srgb, var(--accent) 22%, var(--surface-2))"
+      : copyStatus === "failed"
+      ? "color-mix(in srgb, var(--danger) 22%, var(--surface-2))"
+      : "color-mix(in srgb, var(--surface-2) 90%, transparent)";
+  const copyColor =
+    copyStatus === "copied"
+      ? "var(--accent)"
+      : copyStatus === "failed"
+      ? "var(--danger)"
+      : "var(--muted)";
+  const copyTitle =
+    copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Copy failed" : "Copy";
+  const copyActive = copyStatus !== "idle";
+  const handleCopyClick = (e: MouseEvent) => {
     e.stopPropagation();
-    try { await navigator.clipboard.writeText(text); } catch {}
+    copy(text);
   };
 
   return (
@@ -71,30 +89,32 @@ export function SegmentSpan({
               : undefined,
           }}
         >
-          <Play
-            size={8}
-            className="opacity-0 group-hover/seg:opacity-100 transition-opacity"
-            style={isActive ? { opacity: 1 } : undefined}
-          />
+          <Play size={8} style={{ visibility: isActive ? "visible" : "hidden" }} />
           {formatDuration(start)}
-          {isActive ? (
-            <span
-              aria-hidden
-              className="ml-0.5 inline-block h-2 w-2 rounded-full motion-safe:animate-pulse"
-              style={{ background: "var(--accent)" }}
-            />
-          ) : null}
+          <span
+            aria-hidden
+            className="ml-0.5 inline-block h-2 w-2 rounded-full motion-safe:animate-pulse"
+            style={{
+              background: "var(--accent)",
+              visibility: isActive ? "visible" : "hidden",
+            }}
+          />
         </button>
         <button
           type="button"
           tabIndex={-1}
           onClick={handleCopyClick}
-          aria-label="Copy segment text"
-          title="Copy"
-          className="absolute left-full top-1/2 -translate-y-1/2 ml-1 h-5 w-5 flex items-center justify-center rounded opacity-0 pointer-events-none transition-opacity group-hover/seg:opacity-100 group-hover/seg:pointer-events-auto"
-          style={{ background: "var(--surface-2)", color: "var(--muted)" }}
+          aria-label={copyTitle === "Copy" ? "Copy segment text" : copyTitle}
+          title={copyTitle}
+          className={
+            "absolute left-full top-1/2 -translate-y-1/2 ml-1 h-5 w-5 flex items-center justify-center rounded cursor-pointer transition-all " +
+            (copyActive
+              ? "opacity-100 pointer-events-auto"
+              : "opacity-0 pointer-events-none group-hover/seg:opacity-100 group-hover/seg:pointer-events-auto")
+          }
+          style={{ background: copyBg, color: copyColor }}
         >
-          <Copy size={10} />
+          <CopyIcon size={10} />
         </button>
       </span>
       {"​"}

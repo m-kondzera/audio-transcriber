@@ -21,12 +21,8 @@ export function OverflowMenu({
         <button
           type="button"
           onClick={toggle}
-          className="h-8 w-8 flex items-center justify-center rounded-lg transition-colors"
-          style={{
-            background: "var(--surface-2)",
-            border: "1px solid var(--border)",
-            color: "var(--muted)",
-          }}
+          className="h-8 w-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer bg-[var(--surface-2)] text-[var(--muted)] hover:bg-[var(--border)] hover:text-[var(--fg)]"
+          style={{ border: "1px solid var(--border)" }}
           aria-label="More actions"
           title="More actions"
         >

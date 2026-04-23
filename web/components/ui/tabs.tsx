@@ -35,11 +35,17 @@ export function Tabs<T extends string>({
               type="button"
               disabled={t.disabled}
               onClick={() => !t.disabled && onChange(t.id)}
-              className="h-8 px-3 rounded-md text-[12.5px] font-medium transition-all flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-              style={{
-                background: isActive ? "var(--surface-2)" : "transparent",
-                color: isActive ? "var(--fg)" : "var(--muted)",
-              }}
+              className={
+                "h-8 px-3 rounded-md text-[12.5px] font-medium transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed " +
+                (isActive
+                  ? ""
+                  : "text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)] disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]")
+              }
+              style={
+                isActive
+                  ? { background: "var(--surface-2)", color: "var(--fg)" }
+                  : undefined
+              }
             >
               {t.icon}
               {t.label}
@@ -77,8 +83,13 @@ export function Tabs<T extends string>({
             type="button"
             disabled={t.disabled}
             onClick={() => !t.disabled && onChange(t.id)}
-            className="relative flex items-center gap-1.5 h-10 px-4 text-[13px] font-medium transition-colors disabled:opacity-40"
-            style={{ color: isActive ? "var(--fg)" : "var(--muted)" }}
+            className={
+              "relative flex items-center gap-1.5 h-10 px-4 text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed " +
+              (isActive
+                ? ""
+                : "text-[var(--muted)] hover:text-[var(--fg)] disabled:hover:text-[var(--muted)]")
+            }
+            style={isActive ? { color: "var(--fg)" } : undefined}
           >
             {t.icon}
             {t.label}

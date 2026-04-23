@@ -21,9 +21,8 @@ export function SpeedControl({
         <button
           type="button"
           onClick={toggle}
-          className="h-9 px-2.5 rounded-lg text-[12px] font-mono font-semibold tabular-nums flex items-center gap-1 transition-colors"
+          className="h-9 px-2.5 rounded-lg text-[12px] font-mono font-semibold tabular-nums flex items-center gap-1 transition-colors cursor-pointer bg-[var(--surface-2)] hover:bg-[var(--border)]"
           style={{
-            background: "var(--surface-2)",
             border: "1px solid var(--border)",
             color: "var(--fg)",
           }}
@@ -39,7 +38,7 @@ export function SpeedControl({
               key={s}
               type="button"
               onClick={() => { onChange(s); close(); }}
-              className="block w-[72px] text-right px-3 py-1.5 text-[12px] font-mono hover:bg-[var(--surface-2)]"
+              className="block w-[72px] text-right px-3 py-1.5 text-[12px] font-mono cursor-pointer hover:bg-[var(--surface-2)]"
               style={{ color: s === value ? "var(--accent)" : "var(--fg)" }}
             >
               {s}×
