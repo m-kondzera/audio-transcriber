@@ -30,7 +30,16 @@ def init_pool(url: str | None = None, *, max_size: int = 10) -> None:
     with _pool_lock:
         if _pool is not None:
             return
-        _pool = ConnectionPool(conninfo=conninfo, max_size=max_size, open=True)
+        # Neon (and most serverless Postgres) closes idle connections aggressively
+        # and can suspend compute. Without `check`, the pool hands out dead conns
+        # and every query fails with "server closed the connection unexpectedly".
+        _pool = ConnectionPool(
+            conninfo=conninfo,
+            max_size=max_size,
+            open=True,
+            check=ConnectionPool.check_connection,
+            max_idle=300,
+        )
 
 
 def close_pool() -> None:
