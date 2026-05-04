@@ -48,6 +48,14 @@ def download(
         "fragment_retries": 10,
         "http_chunk_size": 10 * 1024 * 1024,
         "progress_hooks": [_hook] if on_progress else [],
+        # Default web client gets the "Sign in to confirm you're not a bot"
+        # challenge from YouTube on datacenter IPs. Try mobile/TV/iOS/android
+        # clients first — they use different internal APIs that are usually
+        # less aggressively rate-limited. yt-dlp falls through the list until
+        # one succeeds.
+        "extractor_args": {
+            "youtube": {"player_client": ["mweb", "tv", "ios", "android", "web"]},
+        },
     }
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
