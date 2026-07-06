@@ -197,10 +197,35 @@ def _upload_with_retries(wav_path: Path, transcript_id: str) -> Exception | None
 
 
 async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
-    """Run the three insight LLM calls sequentially, yielding start/done/error
-    events per kind. Each call is wrapped in ``asyncio.to_thread`` so the
-    event loop stays free while the LLM is roundtripping.
+    """Run the insight LLM calls sequentially, yielding start/done/error events.
+
+    Order: chapters → big_summary → long_summary → highlights. Chapters come
+    first so long_summary can label its `### subsections` per chapter.
+
+    The long-form summary is decoupled from the JSON big_summary call so we
+    can ask for a 1500–2500-word multi-section markdown report without
+    fighting JSON-mode length pressure. After it resolves we re-yield
+    ``big_summary done`` with the merged ``tldr_long`` so the persisted
+    ``summaryJson`` row ends up complete in a single column. This avoids
+    introducing a new insight kind on the DB/frontend boundary.
+
+    Each call is wrapped in ``asyncio.to_thread`` so the event loop stays
+    free while the LLM is roundtripping.
     """
+    chapters_result = None
+    try:
+        yield {"type": "insight", "kind": "chapters", "status": "start"}
+        c = await asyncio.to_thread(insights_mod.chapters, result.segments)
+        chapters_result = c
+        yield {
+            "type": "insight", "kind": "chapters", "status": "done",
+            "data": [ch.model_dump() for ch in c.chapters] if c else None,
+        }
+    except Exception as exc:  # noqa: BLE001
+        yield {"type": "insight", "kind": "chapters",
+               "status": "error", "message": str(exc)}
+
+    bs = None
     try:
         yield {"type": "insight", "kind": "big_summary", "status": "start"}
         bs = await asyncio.to_thread(insights_mod.big_summary, result.segments)
@@ -223,16 +248,41 @@ async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
         yield {"type": "insight", "kind": "big_summary",
                "status": "error", "message": str(exc)}
 
-    try:
-        yield {"type": "insight", "kind": "chapters", "status": "start"}
-        c = await asyncio.to_thread(insights_mod.chapters, result.segments)
-        yield {
-            "type": "insight", "kind": "chapters", "status": "done",
-            "data": [ch.model_dump() for ch in c.chapters] if c else None,
-        }
-    except Exception as exc:  # noqa: BLE001
-        yield {"type": "insight", "kind": "chapters",
-               "status": "error", "message": str(exc)}
+    # Long-form markdown summary, only when big_summary succeeded — the
+    # fallback path is already a degraded state and we don't want to spend
+    # an extra LLM call on top.
+    if bs is not None:
+        try:
+            yield {"type": "progress", "stage": "long_summary", "pct": 0}
+            ch_items = chapters_result.chapters if chapters_result else None
+            long_text = await asyncio.to_thread(
+                insights_mod.long_summary,
+                result.segments,
+                ch_items,
+                result.language,
+            )
+            yield {"type": "progress", "stage": "long_summary", "pct": 100}
+            if long_text:
+                bs.tldr_long = long_text
+                # Re-yield big_summary done with the merged tldr_long. The
+                # DB ``write_insight`` call replaces ``summaryJson`` whole,
+                # so the second event finalizes the row; the frontend SSE
+                # handler likewise treats the latest ``done`` as truth.
+                yield {"type": "insight", "kind": "big_summary", "status": "done",
+                       "data": bs.model_dump()}
+            else:
+                # Surface the empty-result case explicitly. Without this the
+                # only signal is the absent Brief/Full picker on the frontend.
+                print(f"[pipeline] long_summary returned None for "
+                      f"transcript with {len(result.segments)} segments "
+                      f"(duration {result.duration_sec or 'n/a'}s)")
+                yield {"type": "warning", "kind": "long_summary_empty",
+                       "message": "long-form summary unavailable"}
+        except Exception as exc:  # noqa: BLE001
+            traceback.print_exception(exc)
+            print(f"[pipeline] long_summary raised: {exc}")
+            yield {"type": "warning", "kind": "long_summary_failed",
+                   "message": str(exc)}
 
     try:
         yield {"type": "insight", "kind": "highlights", "status": "start"}

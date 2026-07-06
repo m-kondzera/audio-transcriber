@@ -299,6 +299,13 @@ def regenerate_insight(kind: str, body: InsightBody) -> StreamingResponse:
             ]
             if kind == "big_summary":
                 bs = insights_mod.big_summary(segs)
+                if bs is not None:
+                    # Mirror pipeline._emit_insights: regenerating the summary
+                    # must also produce a fresh tldr_long, otherwise the Brief/
+                    # Full picker would silently disappear after a regenerate.
+                    long_text = insights_mod.long_summary(segs, None, None)
+                    if long_text:
+                        bs.tldr_long = long_text
                 data = bs.model_dump() if bs else None
             elif kind == "chapters":
                 c = insights_mod.chapters(segs)

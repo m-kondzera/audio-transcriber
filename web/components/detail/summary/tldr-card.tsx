@@ -3,6 +3,8 @@
 
 import { Check, ChevronDown, ChevronUp, Copy, Sparkles, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useCopyFeedback } from "../use-copy-feedback";
 
 type Mode = "tldr" | "brief" | "full";
@@ -21,11 +23,28 @@ export function TldrCard({
     () => (hasLong ? (long as string).split(/\n\n+/) : [short]),
     [long, hasLong, short],
   );
-  const briefCutoff = 2;
-  const briefText = paragraphs.slice(0, briefCutoff).join("\n\n");
+  // Brief = roughly the first ## section: keep paragraphs until we hit the
+  // second ## heading. Falls back to a flat 4-paragraph cap when the source
+  // isn't structured as markdown.
+  const briefText = useMemo(() => {
+    if (!hasLong) return short;
+    const out: string[] = [];
+    let h2s = 0;
+    for (const p of paragraphs) {
+      const isH2 = /^##\s+/.test(p.trim()) && !/^###/.test(p.trim());
+      if (isH2) {
+        h2s += 1;
+        if (h2s === 2) break;
+      }
+      out.push(p);
+      if (out.length >= 6) break;
+    }
+    return out.join("\n\n");
+  }, [hasLong, short, paragraphs]);
   const fullText = hasLong ? (long as string) : short;
   const text = mode === "tldr" ? short : mode === "brief" ? briefText : fullText;
-  const isClamped = mode === "brief" && paragraphs.length > briefCutoff;
+  const isClamped = mode === "brief" && hasLong && briefText.length < (long as string).length;
+  const renderMarkdown = hasLong && (mode === "brief" || mode === "full");
   const wordCount = text.trim().split(/\s+/).length;
 
   const { copy, status: copyStatus } = useCopyFeedback();
@@ -89,13 +108,19 @@ export function TldrCard({
 
       <div className="relative px-5">
         <div
-          className="leading-[1.5] whitespace-pre-wrap"
+          className={
+            "leading-[1.55] " + (renderMarkdown ? "summary-markdown" : "whitespace-pre-wrap")
+          }
           style={{
             color: "var(--fg)",
-            fontSize: mode === "full" ? 17 : 19,
+            fontSize: mode === "full" ? 16 : mode === "brief" ? 17 : 19,
           }}
         >
-          {text}
+          {renderMarkdown ? (
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+          ) : (
+            text
+          )}
         </div>
         {isClamped ? (
           <div

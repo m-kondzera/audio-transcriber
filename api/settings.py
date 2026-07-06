@@ -49,5 +49,14 @@ CHUNK_MAX_SECONDS = int(os.getenv("CHUNK_MAX_SECONDS", "60"))
 CHUNK_OVERLAP_SECONDS = int(os.getenv("CHUNK_OVERLAP_SECONDS", "0"))
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1").strip()
-LLM_MODEL = os.getenv("LLM_MODEL", "meta/llama-3.3-70b-instruct").strip()
+# Default to a frontier-class NIM model so long_summary can stretch to a real
+# multi-section report. Override with any NIM model id (e.g.
+# "meta/llama-3.3-70b-instruct", "google/gemma-4-31b-it",
+# "qwen/qwen3-next-80b-a3b-instruct") via LLM_MODEL.
+LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-super-120b-a12b").strip()
+# Cap on output tokens for the JSON insight calls (big_summary/chapters/highlights).
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8192"))
+# Long-form summary call gets its own bigger budget — multi-section markdown
+# can easily run 2k+ words.
+LLM_LONG_MAX_TOKENS = int(os.getenv("LLM_LONG_MAX_TOKENS", "12000"))
 INSIGHTS_AUTO = _bool("INSIGHTS_AUTO", True)
