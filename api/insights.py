@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from . import settings
 from .asr import Segment
+from .lang import normalize_lang
 from .llm import get_client
 
 log = logging.getLogger(__name__)
@@ -303,7 +304,7 @@ _LANG_NAMES = {
 def _resolve_lang(language: str | None, segments: list[Segment]) -> tuple[str, str]:
     """Return (iso_code, human_name). Falls back to a Cyrillic/ASCII heuristic
     on a sample of segment text when no usable language is provided."""
-    code = (language or "").strip().lower()
+    code = normalize_lang(language)
     if not code or code in {"multi", "auto", "und"}:
         sample = " ".join(s.text for s in segments[:8])[:600]
         if any("Ѐ" <= ch <= "ӿ" for ch in sample):
@@ -463,6 +464,7 @@ def _looks_like_language(text: str, code: str) -> bool:
     True when we have no opinion (no signal either way)."""
     if not text:
         return False
+    code = normalize_lang(code)
     sample = text[:2000]
     cyrillic = sum(1 for c in sample if "Ѐ" <= c <= "ӿ")
     cjk = sum(1 for c in sample if "一" <= c <= "鿿")

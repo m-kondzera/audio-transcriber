@@ -13,6 +13,7 @@ import riva.client
 from riva.client import ASRService, AudioEncoding, Auth, RecognitionConfig
 
 from .. import settings
+from ..lang import normalize_lang
 from .base import (
     ASRBackend,
     Segment,
@@ -97,7 +98,10 @@ class WhisperBackend:
             encoding=AudioEncoding.LINEAR_PCM,
             sample_rate_hertz=sample_rate,
             audio_channel_count=channels,
-            language_code=language or "multi",
+            # Whisper's catalog is bare ISO codes; a region-coded request
+            # (e.g. ru-RU arriving via the Parakeet fallback) must be
+            # normalized or the NIM rejects it.
+            language_code=normalize_lang(language) or "multi",
             max_alternatives=1,
             enable_automatic_punctuation=True,
             enable_word_time_offsets=True,  # whisper NIM still ignores this

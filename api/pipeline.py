@@ -18,6 +18,7 @@ from typing import AsyncIterator
 from . import audio, asr, settings, storage, youtube
 from . import insights as insights_mod
 from .asr import TranscriptionResult
+from .lang import normalize_lang
 from .pipeline_transcribe import run_transcribe
 
 
@@ -157,9 +158,12 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
                 yield ev
 
         # 7) Background translation (if enabled and source != target).
-        target = job.get("default_translation_target") or None
+        # Compare bare ISO codes: Parakeet detects region codes ("en-US")
+        # while preference targets are bare ("en") — without normalization
+        # an English transcript would be "translated" to English.
+        target = normalize_lang(job.get("default_translation_target")) or None
         if target and result.segments and result.text:
-            source_lang = detected_lang or job["language"] or "multi"
+            source_lang = normalize_lang(detected_lang or job["language"]) or "multi"
             if target != source_lang:
                 async for ev in _emit_translation(
                     transcript_id=transcript_id,

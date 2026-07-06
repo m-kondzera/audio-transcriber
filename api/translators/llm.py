@@ -25,8 +25,6 @@ class LLMBackend:
         ("ko", "en"), ("zh", "en"), ("ar", "en"), ("hi", "en"),
     ]
 
-    _MAX_BATCH_CHARS = 3500
-
     def translate_batch(
         self,
         items: list[TranslateItem],
@@ -119,6 +117,7 @@ class LLMBackend:
                 {"role": "user",   "content": prompt},
             ],
             temperature=0.2,
+            max_tokens=settings.LLM_MAX_TOKENS,
             response_format={"type": "json_object"},
         )
         return resp.choices[0].message.content or ""

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Iterable, Iterator
 
@@ -88,24 +89,50 @@ def translate_insights(
     tldr_long: str | None,
     key_points: list[dict],  # [{idx, title}]
 ) -> Iterator[dict]:
-    """Translate tldr + tldr_long + key point titles in a single batch."""
+    """Translate tldr + key point titles in size-capped batches; tldr_long
+    goes paragraph-by-paragraph so a 10k+ char long summary never rides in a
+    single LLM call (truncated output -> invalid JSON -> silently dropped).
+    """
     backend: TranslationBackend = T.get(provider)
     items: list[TranslateItem] = [TranslateItem(id=0, text=tldr)]
-    if tldr_long is not None and tldr_long.strip():
-        items.append(TranslateItem(id=1, text=tldr_long))
     for kp in key_points:
         items.append(TranslateItem(id=2 + int(kp["idx"]), text=str(kp["title"])))
 
-    yield {"type": "progress", "done": 0, "total": len(items)}
+    # Blank-line runs collapse to one separator; paragraph order carries ids.
+    paragraphs: list[str] = []
+    if tldr_long is not None and tldr_long.strip():
+        paragraphs = [p for p in re.split(r"\n{2,}", tldr_long.strip()) if p.strip()]
+    para_items = [TranslateItem(id=i, text=p) for i, p in enumerate(paragraphs)]
+
+    total = len(items) + len(para_items)
+    done = 0
+    yield {"type": "progress", "done": 0, "total": total}
     try:
-        results = backend.translate_batch(items, source_lang, target_lang)
+        by_id: dict[int, TranslateItem] = {}
+        for batch in make_batches(items):
+            for r in backend.translate_batch(batch, source_lang, target_lang):
+                by_id[r.id] = r
+            done += len(batch)
+            yield {"type": "progress", "done": done, "total": total}
+
+        para_by_id: dict[int, TranslateItem] = {}
+        for batch in make_batches(para_items):
+            for r in backend.translate_batch(batch, source_lang, target_lang):
+                para_by_id[r.id] = r
+            done += len(batch)
+            yield {"type": "progress", "done": done, "total": total}
     except BackendError as exc:
         yield {"type": "error", "fatal": True, "message": str(exc)}
         return
 
-    by_id = {r.id: r for r in results}
     out_tldr = by_id[0].text if 0 in by_id else tldr
-    out_tldr_long: str | None = by_id[1].text if 1 in by_id else tldr_long
+    out_tldr_long: str | None = tldr_long
+    if para_items:
+        # Failed paragraphs already carry their source text.
+        out_tldr_long = "\n\n".join(
+            para_by_id[i].text if i in para_by_id else p
+            for i, p in enumerate(paragraphs)
+        )
     out_titles: list[dict] = []
     for kp in key_points:
         rid = 2 + int(kp["idx"])
@@ -115,7 +142,6 @@ def translate_insights(
             "title": r.text if r else str(kp["title"]),
         })
 
-    yield {"type": "progress", "done": len(items), "total": len(items)}
     yield {
         "type": "result",
         "tldr": out_tldr,

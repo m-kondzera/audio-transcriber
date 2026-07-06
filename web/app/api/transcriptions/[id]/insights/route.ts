@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
-import { API_BASE_URL } from "@/lib/config";
+import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,8 +25,14 @@ export async function POST(req: NextRequest, ctx: Params): Promise<Response> {
   const segments = t.segments ? (JSON.parse(t.segments) as unknown[]) : [];
   const upstream = await fetch(`${API_BASE_URL}/insights/${body.kind}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ transcript_id: t.id, segments, text: t.text ?? "" }),
+    headers: { "Content-Type": "application/json", ...API_AUTH_HEADERS },
+    body: JSON.stringify({
+      transcript_id: t.id,
+      segments,
+      text: t.text ?? "",
+      language: t.language,
+      chapters: t.chapters ? JSON.parse(t.chapters) : null,
+    }),
   });
   if (!upstream.ok || !upstream.body) {
     const err = await upstream.text().catch(() => "backend error");

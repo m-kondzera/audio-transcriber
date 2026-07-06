@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { audioKey } from "@/lib/r2";
-import { API_BASE_URL } from "@/lib/config";
+import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
 
@@ -118,7 +118,7 @@ export async function POST(req: Request): Promise<Response> {
   // trigger; this HTTP call just makes the fast path responsive.
   fetch(`${API_BASE_URL}/transcribe/enqueue`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...API_AUTH_HEADERS },
     body: JSON.stringify({ id: t.id }),
     signal: AbortSignal.timeout(2000),
   }).catch((e) => {

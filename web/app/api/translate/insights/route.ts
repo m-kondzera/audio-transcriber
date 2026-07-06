@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseBigSummary } from "@/lib/big-summary";
-import { API_BASE_URL } from "@/lib/config";
+import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
 
@@ -48,7 +48,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const upstream = await fetch(`${API_BASE_URL}/translate/insights`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...API_AUTH_HEADERS },
     body: JSON.stringify({
       transcript_id: t.id,
       target_lang: targetLang,

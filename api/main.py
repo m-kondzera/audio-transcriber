@@ -17,6 +17,7 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 import tempfile
 import time
 import traceback
@@ -24,7 +25,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
@@ -44,9 +45,28 @@ from .pipeline import _upload_with_retries
 
 log = logging.getLogger(__name__)
 
+# Sweeper resets processing rows idle >300s; heartbeat every 60s keeps a
+# live job's updatedAt fresh through silent stages (multi-minute LLM calls).
+HEARTBEAT_INTERVAL_SEC = float(os.getenv("WORKER_HEARTBEAT_SEC", "60"))
+
+# Idle SSE streams emit a comment line at this cadence so proxies and clients
+# don't time the connection out during silent pipeline stages.
+KEEPALIVE_INTERVAL_SEC = float(os.getenv("SSE_KEEPALIVE_SEC", "15"))
+
 
 def _sse(event: dict) -> bytes:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode("utf-8")
+
+
+async def _heartbeat(id: str) -> None:
+    """Refresh updatedAt while a job runs so a silent pipeline stage longer
+    than the sweeper's stale window isn't reset to pending mid-run (C-1)."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_INTERVAL_SEC)
+        try:
+            await asyncio.to_thread(db_mod.touch, id)
+        except Exception:  # noqa: BLE001 — a transient DB blip must not kill the heartbeat
+            log.warning("heartbeat write failed id=%s", id, exc_info=True)
 
 
 async def _job_handler(id: str) -> None:
@@ -60,6 +80,7 @@ async def _job_handler(id: str) -> None:
     claimed = await asyncio.to_thread(db_mod.claim_pending, id)
     if not claimed:
         return
+    heartbeat = asyncio.create_task(_heartbeat(id))
     try:
         job = await asyncio.to_thread(db_mod.fetch_job, id)
         if job is None:
@@ -122,6 +143,7 @@ async def _job_handler(id: str) -> None:
         await asyncio.to_thread(db_mod.mark_failed, id, msg)
         await events_mod.bus.publish(id, {"type": "error", "message": msg})
     finally:
+        heartbeat.cancel()
         events_mod.bus.close_channel(id)
 
 
@@ -177,6 +199,18 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def _require_api_token(request: Request, call_next):
+    """Shared-secret auth (S-2): the service has no auth of its own and the
+    web proxy is the only intended caller. /health stays open for probes."""
+    token = settings.API_TOKEN
+    if token and request.url.path != "/health":
+        provided = request.headers.get("x-api-token", "")
+        if not secrets.compare_digest(provided, token):
+            return JSONResponse({"detail": "unauthorized"}, status_code=401)
+    return await call_next(request)
+
+
 @app.get("/health")
 def health() -> dict:
     providers = translators_mod.list_providers()
@@ -214,26 +248,40 @@ async def transcribe_watch(id: str) -> StreamingResponse:
     """
 
     async def gen() -> AsyncIterator[bytes]:
-        row = await asyncio.to_thread(db_mod.fetch_job, id)
-        if row is None:
-            yield _sse({"type": "error", "message": "not found"})
-            return
-        if row["status"] == "done":
-            yield _sse({"type": "done"})
-            return
-        if row["status"] == "failed":
-            err = await asyncio.to_thread(db_mod.fetch_error, id)
-            yield _sse({"type": "error", "message": err or "failed"})
-            return
-
-        snapshot = await asyncio.to_thread(db_mod.fetch_snapshot, id)
-        if snapshot:
-            yield _sse(snapshot)
-
+        # Subscribe BEFORE reading status: a job that finishes between a
+        # status read and a later subscribe has already closed its channel,
+        # so the late queue would never receive the None sentinel and
+        # ``q.get()`` would block forever (C-2). Subscribing first makes the
+        # two orderings safe: either the sentinel reaches our queue, or the
+        # status read below already sees the terminal state.
         q = await events_mod.bus.subscribe(id)
         try:
+            row = await asyncio.to_thread(db_mod.fetch_job, id)
+            if row is None:
+                yield _sse({"type": "error", "message": "not found"})
+                return
+            if row["status"] == "done":
+                yield _sse({"type": "done"})
+                return
+            if row["status"] == "failed":
+                err = await asyncio.to_thread(db_mod.fetch_error, id)
+                yield _sse({"type": "error", "message": err or "failed"})
+                return
+
+            snapshot = await asyncio.to_thread(db_mod.fetch_snapshot, id)
+            if snapshot:
+                yield _sse(snapshot)
+
             while True:
-                ev = await q.get()
+                try:
+                    ev = await asyncio.wait_for(
+                        q.get(), timeout=KEEPALIVE_INTERVAL_SEC
+                    )
+                except asyncio.TimeoutError:
+                    # SSE comment line — ignored by EventSource, keeps the
+                    # connection alive through proxies.
+                    yield b": keepalive\n\n"
+                    continue
                 if ev is None:
                     break
                 yield _sse(ev)
@@ -279,6 +327,11 @@ class InsightBody(BaseModel):
     transcript_id: str
     segments: list[dict]
     text: str
+    # Stored transcript language + chapters, so a regenerated long_summary
+    # keeps the source language and chapter structure instead of degrading
+    # to the "assume English, infer sections" path.
+    language: str | None = None
+    chapters: list[dict] | None = None
 
 
 @app.post("/insights/{kind}")
@@ -303,7 +356,13 @@ def regenerate_insight(kind: str, body: InsightBody) -> StreamingResponse:
                     # Mirror pipeline._emit_insights: regenerating the summary
                     # must also produce a fresh tldr_long, otherwise the Brief/
                     # Full picker would silently disappear after a regenerate.
-                    long_text = insights_mod.long_summary(segs, None, None)
+                    ch_items = [
+                        insights_mod.ChapterItem.model_validate(ch)
+                        for ch in body.chapters or []
+                    ] or None
+                    long_text = insights_mod.long_summary(
+                        segs, ch_items, body.language
+                    )
                     if long_text:
                         bs.tldr_long = long_text
                 data = bs.model_dump() if bs else None

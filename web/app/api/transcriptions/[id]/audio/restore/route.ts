@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { API_BASE_URL } from "@/lib/config";
+import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
 
@@ -25,7 +25,7 @@ export async function POST(_req: Request, ctx: Params): Promise<Response> {
 
   const upstream = await fetch(`${API_BASE_URL}/audio/restore`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...API_AUTH_HEADERS },
     body: JSON.stringify({ transcript_id: t.id, youtube_url: t.sourceUrl }),
   });
 

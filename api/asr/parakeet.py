@@ -14,6 +14,7 @@ from riva.client import ASRService, AudioEncoding, Auth, RecognitionConfig
 from riva.client.proto.riva_asr_pb2 import SpeakerDiarizationConfig
 
 from .. import settings
+from ..lang import normalize_lang
 from .base import (
     ASRBackend,
     Segment,
@@ -107,14 +108,15 @@ class ParakeetBackend:
         diarize: bool,
         offset_sec: float,
     ) -> TranscriptionResult:
-        if language != "multi" and language not in self.available_languages:
-            raise UnsupportedLanguageError(language, self.model_id)
+        wire_language = _resolve_wire_language(
+            language, self.available_languages, self.model_id
+        )
 
         config = RecognitionConfig(
             encoding=AudioEncoding.LINEAR_PCM,
             sample_rate_hertz=sample_rate,
             audio_channel_count=channels,
-            language_code=language or "multi",
+            language_code=wire_language,
             max_alternatives=1,
             enable_automatic_punctuation=True,
             enable_word_time_offsets=True,
@@ -175,6 +177,27 @@ class ParakeetBackend:
             segments=segments,
             text=text,
         )
+
+
+def _resolve_wire_language(
+    language: str | None,
+    available: list[str],
+    model_id: str = ParakeetBackend.model_id,
+) -> str:
+    """Map a requested language to the region-coded id Riva expects.
+
+    Comparison happens on bare ISO codes so ``ru`` matches ``ru-RU`` — the
+    web catalog is region-coded but callers (retries, stored transcripts)
+    may hold bare codes. Raises UnsupportedLanguageError only for languages
+    genuinely absent from the catalog.
+    """
+    base = normalize_lang(language)
+    if not base or base in {"multi", "auto", "und"}:
+        return "multi"
+    for candidate in available:
+        if normalize_lang(candidate) == base:
+            return candidate
+    raise UnsupportedLanguageError(language or "", model_id)
 
 
 class UnsupportedLanguageError(RuntimeError):

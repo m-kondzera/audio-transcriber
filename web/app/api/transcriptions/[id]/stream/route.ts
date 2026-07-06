@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { API_BASE_URL } from "@/lib/config";
+import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET(req: Request, ctx: Params): Promise<Response> {
   }
 
   const upstream = await fetch(`${API_BASE_URL}/transcribe/watch/${id}`, {
-    headers: { Accept: "text/event-stream" },
+    headers: { Accept: "text/event-stream", ...API_AUTH_HEADERS },
     signal: req.signal,
   });
 

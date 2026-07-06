@@ -81,6 +81,17 @@ def claim_pending(id: str) -> bool:
         return got
 
 
+def touch(id: str) -> None:
+    """Heartbeat: refresh ``updatedAt`` on a live processing row so the
+    sweeper doesn't mistake a long silent stage (a multi-minute LLM call
+    writes nothing) for a stuck job. Guarded on status so a zombie worker
+    can't keep a reset row alive."""
+    sql = 'UPDATE "Transcript" SET "updatedAt"=NOW() WHERE id=%s AND status=%s'
+    with _conn() as conn, conn.cursor() as cur:
+        cur.execute(sql, (id, "processing"))
+        conn.commit()
+
+
 def mark_stage(id: str, *, stage: str, progress: int) -> None:
     sql = (
         'UPDATE "Transcript" SET stage=%s, progress=%s, "updatedAt"=NOW() '
@@ -149,24 +160,28 @@ def write_insight(id: str, *, kind: str, data: Any) -> None:
 
 
 def mark_done(id: str) -> None:
+    # Guarded on status: if the sweeper reset this row to pending (and another
+    # worker may have claimed it), the original worker's terminal write must
+    # not apply.
     sql = (
         'UPDATE "Transcript" SET status=%s, progress=100, stage=%s, '
-        '"updatedAt"=NOW() WHERE id=%s'
+        '"updatedAt"=NOW() WHERE id=%s AND status=%s'
     )
     with _conn() as conn, conn.cursor() as cur:
-        cur.execute(sql, ("done", "done", id))
+        cur.execute(sql, ("done", "done", id, "processing"))
         conn.commit()
 
 
 def mark_failed(id: str, error: str) -> None:
     # The 500-char cap is a self-imposed log-readability limit; the underlying
     # Prisma ``error String?`` column maps to unbounded Postgres TEXT.
+    # Guarded on status for the same reason as mark_done.
     sql = (
         'UPDATE "Transcript" SET status=%s, error=%s, "updatedAt"=NOW() '
-        'WHERE id=%s'
+        'WHERE id=%s AND status=%s'
     )
     with _conn() as conn, conn.cursor() as cur:
-        cur.execute(sql, ("failed", error[:500], id))
+        cur.execute(sql, ("failed", error[:500], id, "processing"))
         conn.commit()
 
 

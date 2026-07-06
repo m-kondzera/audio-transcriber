@@ -28,6 +28,11 @@ STORAGE_DIR = Path(
 ).resolve()
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
+# Shared secret required on every request (except /health) when set. The web
+# proxy routes are the only intended caller; empty disables enforcement so
+# bare local dev keeps working.
+API_TOKEN = os.getenv("API_TOKEN", "").strip()
+
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
 RIVA_SERVER = os.getenv("RIVA_SERVER", "grpc.nvcf.nvidia.com:443").strip()
 
