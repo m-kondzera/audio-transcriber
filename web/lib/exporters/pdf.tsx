@@ -1,6 +1,7 @@
 import React from "react";
+import path from "node:path";
 import {
-  Document, Page, Text, View, StyleSheet, renderToBuffer,
+  Document, Page, Text, View, StyleSheet, Font, renderToBuffer,
 } from "@react-pdf/renderer";
 import type { Transcript } from "@prisma/client";
 import type { Segment } from "@/lib/segments";
@@ -9,8 +10,24 @@ import type { BigSummary } from "@/lib/big-summary";
 import type { ExportOptions } from "@/lib/exporters";
 import { formatDuration } from "@/lib/format";
 
+// The built-in Helvetica is Latin-1 only, so Cyrillic/Greek transcripts
+// render as tofu (C-10). Noto Sans (vendored, OFL) covers Latin + Cyrillic +
+// Greek; react-pdf subsets it per document. CJK/Arabic would need additional
+// Noto families and remain unsupported. The files live in public/ because
+// every deploy target (dev, standalone Docker, Vercel) ships that directory
+// verbatim, so the runtime fs read below always resolves.
+const PDF_FONT_DIR = path.join(process.cwd(), "public", "pdf-fonts");
+Font.register({
+  family: "NotoSans",
+  fonts: [
+    { src: path.join(PDF_FONT_DIR, "NotoSans-Regular.ttf") },
+    { src: path.join(PDF_FONT_DIR, "NotoSans-Bold.ttf"), fontWeight: 700 },
+    { src: path.join(PDF_FONT_DIR, "NotoSans-Italic.ttf"), fontStyle: "italic" },
+  ],
+});
+
 const styles = StyleSheet.create({
-  page: { padding: 48, fontSize: 10.5, fontFamily: "Helvetica" },
+  page: { padding: 48, fontSize: 10.5, fontFamily: "NotoSans" },
   h1: { fontSize: 18, fontWeight: 700, marginBottom: 12 },
   h2: { fontSize: 13, fontWeight: 700, marginTop: 14, marginBottom: 6 },
   h3: { fontSize: 11, fontWeight: 700, marginTop: 10, marginBottom: 4 },
