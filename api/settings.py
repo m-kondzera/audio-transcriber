@@ -7,9 +7,11 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Load .env from project root, then web/.env (shared DATABASE_URL), then
-# api/.env (which wins for api-specific keys like NVIDIA_API_KEY / R2).
-load_dotenv(ROOT / ".env", override=False)
+# Load web/.env (shared DATABASE_URL), then api/.env (which wins for
+# api-specific keys like NVIDIA_API_KEY). The repo-root .env is deliberately
+# NOT loaded: it holds docker-compose interpolation values (API_TOKEN,
+# POSTGRES_PASSWORD, ...) and reading it would e.g. turn on token
+# enforcement in bare local dev.
 load_dotenv(ROOT / "web" / ".env", override=False)
 load_dotenv(ROOT / "api" / ".env", override=True)
 
