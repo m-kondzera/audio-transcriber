@@ -6,7 +6,7 @@ import { Play } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
 import { MiniWaveform, seedFromId } from "./mini-waveform";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatNumber } from "@/lib/format";
 
 export type LibraryTranscript = {
   id: string;
@@ -127,7 +127,7 @@ export function TranscriptCard({
           className="mt-auto flex items-center gap-2 text-[11px]"
           style={{ color: "var(--muted)" }}
         >
-          <span>{words.toLocaleString()} words</span>
+          <span>{formatNumber(words)} words</span>
         </div>
       </div>
     </Link>

@@ -1,6 +1,6 @@
 import type { BigSummary } from "@/lib/big-summary";
 import type { Highlight } from "@/lib/insights";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatNumber } from "@/lib/format";
 
 export function SideRail({
   summary,
@@ -21,7 +21,7 @@ export function SideRail({
   const readingMin = Math.max(1, Math.round(words / 220));
   const stats: { label: string; value: string; mono: boolean }[] = [
     { label: "Duration",     value: durationSec ? formatDuration(durationSec) : "—", mono: true },
-    { label: "Words",        value: words.toLocaleString(),                            mono: true },
+    { label: "Words",        value: formatNumber(words),                               mono: true },
     { label: "Speakers",     value: String(speakerCount),                              mono: true },
     { label: "Language",     value: (language ?? "—").toUpperCase(),                   mono: true },
     { label: "Chapters",     value: String(chapterCount),                              mono: true },

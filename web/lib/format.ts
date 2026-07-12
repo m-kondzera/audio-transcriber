@@ -46,3 +46,10 @@ export function relativeTime(iso: string | Date): string {
   const mo = Math.floor(days / 30);
   return `${mo}mo ago`;
 }
+
+// Locale-pinned thousands grouping: a bare toLocaleString() renders "1 852"
+// on the server and "1,852" in the browser when their locales differ, which
+// hydration-mismatches.
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat("en-US").format(n);
+}
