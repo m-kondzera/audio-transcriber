@@ -6,6 +6,7 @@ gRPC — and we only need chat-completions with JSON-mode-ish prompts.
 """
 from __future__ import annotations
 
+import time
 from functools import lru_cache
 
 from openai import OpenAI
@@ -20,15 +21,27 @@ def get_client() -> OpenAI:
     return OpenAI(api_key=settings.NVIDIA_API_KEY, base_url=settings.LLM_BASE_URL)
 
 
+_HEALTH_CACHE_TTL_SEC = 60.0
+_HEALTH_TIMEOUT_SEC = 5.0
+_health_cache: tuple[float, bool] | None = None  # (monotonic ts, result)
+
+
 def health_check() -> bool:
     """Best-effort reachability probe used by the Settings page.
 
-    Calls /models; returns True if we got any 2xx. We cache the negative for
-    60s so a broken endpoint doesn't spam the UI.
+    Calls /models with a short timeout; the result (positive or negative) is
+    cached for 60s so a wedged endpoint can neither hang /health nor get
+    spammed by it (C-7).
     """
+    global _health_cache
+    now = time.monotonic()
+    if _health_cache is not None and now - _health_cache[0] < _HEALTH_CACHE_TTL_SEC:
+        return _health_cache[1]
     try:
         client = get_client()
-        client.models.list()
-        return True
+        client.with_options(timeout=_HEALTH_TIMEOUT_SEC).models.list()
+        ok = True
     except Exception:  # noqa: BLE001
-        return False
+        ok = False
+    _health_cache = (now, ok)
+    return ok
