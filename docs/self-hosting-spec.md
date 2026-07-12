@@ -285,13 +285,15 @@ migration is an operator action in the runbook, not code.)
   NVIDIA API endpoints (proves no hidden external calls).
 
 ### Phase 5 — Post-migration enhancements (optional, unordered)
-- Word-level active-word highlight + precise click-to-seek in the transcript UI
-  (real word timestamps make this possible for the first time).
-- Speaker diarization UI (names, colors) once pyannote is enabled.
+- ~~Word-level active-word highlight + precise click-to-seek in the transcript UI~~
+  **Shipped 2026-07-12** (rows view; Parakeet word timestamps were already stored
+  per segment — Whisper-path rows fall back to segment-level behavior).
+- Speaker diarization UI (names, colors) once pyannote is enabled — *blocked on
+  Phase 2 (deferred).*
 - Map-reduce insights for multi-hour audio; per-chapter summaries on demand.
-- Store playback audio as Opus/FLAC (WAV is ~11 MB/min at 16k mono → Opus ~0.5 MB/min).
-- P2 fixes from §3 (memoized transcript rows, 401-JSON auth, Unicode PDF font, etc.)
-  and the §4 cleanup backlog.
+- ~~Store playback audio as Opus/FLAC~~ **Shipped 2026-07-12** (Ogg/Opus 24k VBR,
+  ~20x smaller; pre-switch rows keep streaming their stored .wav key).
+- ~~P2 fixes from §3 and the §4 cleanup backlog~~ **Done 2026-07-12** (see §3/§4).
 
 ## 6. Assumptions & open questions
 
