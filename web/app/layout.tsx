@@ -1,28 +1,32 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const geistSans = Geist({
+// Vendored latin subsets (fonts/README.md) so the build needs no network
+// access — next/font/google fetches from Google at build time.
+const geistSans = localFont({
+  src: "../fonts/geist-latin-var.woff2",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  weight: "100 900",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "../fonts/geist-mono-latin-var.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: "100 900",
 });
 
-const instrumentSerif = Instrument_Serif({
+const instrumentSerif = localFont({
+  src: "../fonts/instrument-serif-latin.woff2",
   variable: "--font-instrument-serif",
-  subsets: ["latin"],
   weight: "400",
   style: "normal",
 });
 
-const instrumentSerifItalic = Instrument_Serif({
+const instrumentSerifItalic = localFont({
+  src: "../fonts/instrument-serif-latin-italic.woff2",
   variable: "--font-instrument-serif-italic",
-  subsets: ["latin"],
   weight: "400",
   style: "italic",
 });
