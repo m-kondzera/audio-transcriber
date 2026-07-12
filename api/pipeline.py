@@ -117,10 +117,10 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
             segments = asr.regroup_by_speaker(wds)
             yield {"type": "progress", "stage": "diarize", "pct": 100}
 
-        # 5) Upload normalized WAV to R2 so the web app can stream it back for
-        #    playback. Retry transient errors; if it still fails, emit a
-        #    warning so the frontend can surface the lost-playback state
-        #    without the user having to click play first.
+        # 5) Persist the normalized WAV to storage so the web app can stream
+        #    it back for playback. Retry transient errors; if it still fails,
+        #    emit a warning so the frontend can surface the lost-playback
+        #    state, and flag the result so audioPath is NOT stamped (C-6).
         upload_err = await asyncio.to_thread(_upload_with_retries, wav_path, transcript_id)
         if upload_err is not None:
             traceback.print_exception(upload_err)
@@ -144,6 +144,7 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
             **result.to_dict(),
             "diarization_available": diarize_applied if do_diarize else None,
             "asr_model": used_backend.model_id,
+            "audio_ok": upload_err is None,
         }
         # 6b) Insights — capture big_summary data for translation.
         last_big_summary = None
@@ -178,11 +179,11 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
 
 
 def _upload_with_retries(wav_path: Path, transcript_id: str) -> Exception | None:
-    """Upload the normalized WAV to R2 with bounded retries.
+    """Persist the normalized WAV to storage with bounded retries.
 
-    R2 uploads occasionally fail transiently (network blips, credential
-    refresh races). A handful of retries with backoff converts routine
-    flakiness into a success; only persistent failures fall through.
+    Writes can fail transiently (e.g. a scanner holding a lock on Windows);
+    a handful of retries with backoff converts routine flakiness into a
+    success; only persistent failures fall through.
 
     Returns ``None`` on success, or the last exception on failure.
     """

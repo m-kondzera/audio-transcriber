@@ -31,6 +31,7 @@ async def test_enqueue_to_done(monkeypatch, db_url, tx_id):
             "text": "hello world",
             "diarization_available": False,
             "asr_model": "whisper-large-v3",
+            "audio_ok": True,
         }
 
     monkeypatch.setattr(pipeline_mod, "run_job", fake_run_job)
@@ -72,5 +73,55 @@ async def test_enqueue_to_done(monkeypatch, db_url, tx_id):
         row = fetch_transcript(db_url, tx_id)
         assert row["status"] == "done"
         assert row["progress"] == 100
+        assert row["audioPath"] == f"audio/{tx_id}.wav"
+    finally:
+        delete_transcript(db_url, tx_id)
+
+
+@requires_db
+@pytest.mark.asyncio
+async def test_failed_wav_upload_leaves_audio_path_empty(monkeypatch, db_url, tx_id):
+    """C-6: a result whose WAV never persisted must not stamp audioPath."""
+    from api import pipeline as pipeline_mod
+
+    async def fake_run_job(job):
+        yield {
+            "type": "result",
+            "language": "en",
+            "duration_sec": 1.0,
+            "segments": [{"start": 0, "end": 1, "text": "hi"}],
+            "text": "hi",
+            "diarization_available": None,
+            "asr_model": "whisper-large-v3",
+            "audio_ok": False,
+        }
+
+    monkeypatch.setattr(pipeline_mod, "run_job", fake_run_job)
+
+    from api.main import app
+
+    upsert_user(db_url, id="local-dev", preferences={})
+    insert_transcript(db_url, id=tx_id, status="pending")
+
+    try:
+        async with app.router.lifespan_context(app):
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                r = await client.post("/transcribe/enqueue", json={"id": tx_id})
+                assert r.status_code == 202
+
+                async with client.stream("GET", f"/transcribe/watch/{tx_id}") as stream:
+                    n = 0
+                    async for line in stream.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        obj = json.loads(line[5:].strip())
+                        n += 1
+                        if obj.get("type") == "done" or n > 50:
+                            break
+
+        row = fetch_transcript(db_url, tx_id)
+        assert row["status"] == "done"
+        assert row["audioPath"] == ""
     finally:
         delete_transcript(db_url, tx_id)

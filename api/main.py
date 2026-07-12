@@ -124,7 +124,8 @@ async def _job_handler(id: str) -> None:
                     duration_sec=ev.get("duration_sec"),
                     segments=ev.get("segments") or [],
                     text=ev.get("text") or "",
-                    audio_path=storage.audio_key(id),
+                    # C-6: only stamp audioPath when the WAV actually persisted.
+                    audio_path=storage.audio_key(id) if ev.get("audio_ok") else "",
                     asr_model=ev.get("asr_model") or job["requested_asr_model"],
                 )
             elif et == "insight" and ev.get("status") == "done":
