@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { headObject, presignGet } from "@/lib/r2";
+import { openObjectStream, parseRange, statObject } from "@/lib/storage-fs";
 
 export const runtime = "nodejs";
 
@@ -11,22 +11,41 @@ function missing(): Response {
   return NextResponse.json({ code: "AUDIO_MISSING" }, { status: 404 });
 }
 
-export async function GET(_req: Request, ctx: Params): Promise<Response> {
+export async function GET(req: Request, ctx: Params): Promise<Response> {
   const user = await getCurrentUser();
   const { id } = await ctx.params;
-  const t = await prisma.transcript.findFirst({ where: { id, userId: user.id } });
+  const t = await prisma.transcript.findFirst({
+    where: { id, userId: user.id },
+    select: { audioPath: true },
+  });
   if (!t || !t.audioPath) return missing();
 
-  // HEAD the object so the frontend can distinguish "truly missing" from
-  // "transient presign error". Without this, the pipeline's non-fatal WAV
-  // upload failure leaves the DB claiming an audioPath that doesn't exist
-  // in R2, and WaveSurfer silently fails to become ready.
-  try {
-    const exists = await headObject(t.audioPath);
-    if (!exists) return missing();
-    const url = await presignGet(t.audioPath);
-    return NextResponse.redirect(url, 302);
-  } catch {
-    return missing();
+  // statObject returns null for absent files AND for keys that fail the
+  // containment check — both are "missing" from the client's perspective.
+  const size = await statObject(t.audioPath);
+  if (!size) return missing();
+
+  const range = parseRange(req.headers.get("range"), size);
+  if (range.kind === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${size}` },
+    });
   }
+  const start = range.kind === "partial" ? range.start : 0;
+  const end = range.kind === "partial" ? range.end : size - 1;
+
+  const headers: Record<string, string> = {
+    "Content-Type": "audio/wav",
+    "Accept-Ranges": "bytes",
+    "Content-Length": String(end - start + 1),
+    "Cache-Control": "private, no-store",
+  };
+  if (range.kind === "partial") {
+    headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  }
+  return new Response(openObjectStream(t.audioPath, start, end), {
+    status: range.kind === "partial" ? 206 : 200,
+    headers,
+  });
 }
