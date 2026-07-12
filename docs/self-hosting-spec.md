@@ -22,6 +22,12 @@ Two feature-inherent external touchpoints remain and are out of scope: yt-dlp co
 YouTube for the YouTube-ingest feature, and one-time model downloads at install time
 (whisper weights, Ollama models, optional pyannote).
 
+> **Scope revision (2026-07-12):** the NVIDIA cloud APIs stay. The target host has no
+> dedicated NVIDIA GPU (resolves A-2), so local inference isn't worth the quality/speed
+> hit — Phases 2 and 3 are **deferred indefinitely**. The goal narrows to: no runtime
+> external services *except* the two NVIDIA inference APIs (ASR NIM + integrate LLM).
+> Storage (Phase 1, shipped), database, and hosting still move local via Phase 4.
+
 ## 2. Current architecture (verified)
 
 - **web/** Next.js 16 App Router, React 19, NextAuth v5 (JWT strategy), Prisma 6.
@@ -108,7 +114,8 @@ consistent with the code I read, but re-confirm before fixing.
 - **C-4: Diarization silently disabled for audio >60s.** Both chunked paths hardcode
   `diarize=False` (`api/pipeline_transcribe.py:71,97`), so any real recording never
   gets speaker tags even when requested. Phase 2 resolves this properly (diarize the
-  whole file, no chunking).
+  whole file, no chunking). *Phase 2 deferral (2026-07-12) leaves this open — fixing it
+  under NIM would need cross-chunk speaker consistency, which isn't worth it.*
 - **C-5: Insight translation overflows a single LLM call.** `translate.translate_insights`
   bypasses `make_batches`; `_MAX_BATCH_CHARS` in `api/translators/llm.py:28` is dead
   code and `_chat` sets no `max_tokens`. The new 1500–2500-word `tldr_long` (~10–18k
@@ -179,11 +186,12 @@ Independent of the migration (worth doing regardless):
   `lib/prefs.ts`, and the Prisma default (Phase 2 shrinks this list anyway);
   `README.md` is still create-next-app boilerplate.
 
-Removed *by* the migration: both Riva backends + `nvidia-riva-client` + `grpcio`,
-`boto3`, `@aws-sdk/client-s3` + presigner, the whole presign upload flow, the
-`/audio/restore` endpoint pair, the R2 HEAD-preflight, chunking machinery
-(`audio.chunk_wav_to_bytes`, `CHUNK_MAX_SECONDS`), the Parakeet→Whisper fallback state
-machine, and the NIM chunk-timestamp workaround (60s chunk-aligned segments).
+Removed *by* the migration: `boto3`, `@aws-sdk/client-s3` + presigner, the whole
+presign upload flow, the `/audio/restore` endpoint pair, and the R2 HEAD-preflight
+(all gone with Phase 1). The Phase 2 items — both Riva backends + `nvidia-riva-client` +
+`grpcio`, chunking machinery (`audio.chunk_wav_to_bytes`, `CHUNK_MAX_SECONDS`), the
+Parakeet→Whisper fallback state machine, and the NIM chunk-timestamp workaround
+(60s chunk-aligned segments) — stay while Phase 2 is deferred.
 
 ## 5. Migration plan
 
@@ -210,7 +218,7 @@ slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-
 - **Verify:** full lifecycle on fixtures — upload → transcribe → seek/playback (Range
   requests) → export → delete removes files; bulk delete; YouTube path stores WAV locally.
 
-### Phase 2 — Local ASR (removes Riva/NIM)
+### Phase 2 — Local ASR (removes Riva/NIM) — deferred 2026-07-12 (keeping NIM; no GPU, see §1)
 - New `api/asr/local_whisper.py` implementing the existing `ASRBackend` Protocol with
   **faster-whisper**. Env: `WHISPER_MODEL` (default `large-v3-turbo`), `WHISPER_DEVICE`
   (auto: cuda→cpu), `WHISPER_COMPUTE` (float16/int8). `word_timestamps=True` → real
@@ -229,7 +237,7 @@ slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-
   lands mid-segment), detected language is bare ISO, duration parity with ffprobe;
   regression test transcript quality vs a saved NIM output.
 
-### Phase 3 — Local LLM (removes NVIDIA integrate API)
+### Phase 3 — Local LLM (removes NVIDIA integrate API) — deferred 2026-07-12 (keeping integrate API)
 - Point `LLM_BASE_URL` at Ollama (`http://ollama:11434/v1`) or llama.cpp server;
   `LLM_MODEL` per deployment. `llm.get_client` already works unchanged.
 - Make `response_format={"type":"json_object"}` conditional (`LLM_JSON_MODE`, default
@@ -245,9 +253,10 @@ slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-
 
 ### Phase 4 — Local Postgres + single-host deployment
 - `docker-compose.yml`: `postgres:17` (+volume), `api` (existing Dockerfile), `web`
-  (new Dockerfile; set `output: "standalone"` in the empty `next.config.ts`), `ollama`
-  (optional GPU reservation), shared `STORAGE_DIR` volume for api+web. API and Postgres
-  on the internal network only; only web (or a reverse proxy w/ TLS) is published.
+  (new Dockerfile; set `output: "standalone"` in the empty `next.config.ts`), shared
+  `STORAGE_DIR` volume for api+web. No `ollama` container while Phase 3 is deferred.
+  API and Postgres on the internal network only; only web (or a reverse proxy w/ TLS)
+  is published. API keeps outbound access to the NVIDIA endpoints.
 - Web changes: `AUTH_URL` + `AUTH_TRUST_HOST=true` (off Vercel), drop Google provider
   (S-1/A-1), vendor fonts via `next/font/local` (build currently fetches Google Fonts),
   run `prisma migrate deploy` as a startup/init step instead of inside `build`
@@ -255,8 +264,8 @@ slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-
 - Data migration: `pg_dump` Neon → restore locally; `rclone` R2 bucket → `STORAGE_DIR`.
   Document backup story (nightly `pg_dump` + storage rsync).
 - **Verify:** `docker compose up` on a clean machine → sign up → upload → full pipeline
-  → playback/export, with the host's network egress blocked except YouTube (proves
-  no hidden external calls).
+  → playback/export, with the host's network egress blocked except YouTube and the
+  NVIDIA API endpoints (proves no hidden external calls).
 
 ### Phase 5 — Post-migration enhancements (optional, unordered)
 - Word-level active-word highlight + precise click-to-seek in the transcript UI
@@ -271,10 +280,9 @@ slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-
 
 - **A-1 Auth:** assumed credentials-only for self-hosting (drop Google OAuth). If Google
   must stay, S-1 needs email verification instead.
-- **A-2 Hardware:** unspecified. Plan assumes a modern multi-core server; NVIDIA GPU
-  recommended (whisper large-v3 + a 14–32B LLM). CPU-only works with turbo/int8 whisper
-  and a smaller LLM at reduced insight quality. **Confirm target hardware before Phase 2/3
-  model defaults.**
+- **A-2 Hardware:** ~~unspecified~~ **Resolved 2026-07-12:** no dedicated NVIDIA GPU on
+  the target host. Consequence: local inference (Phases 2/3) deferred; NVIDIA cloud APIs
+  stay for ASR + LLM.
 - **A-3 YouTube:** the ingest feature inherently contacts YouTube; kept.
 - **A-4 Translation feature:** kept (it's pure LLM, migrates with Phase 3).
 - **A-5 Multi-user:** the schema is multi-user; assumed the self-hosted instance keeps
