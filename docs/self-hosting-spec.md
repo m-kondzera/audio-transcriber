@@ -172,6 +172,11 @@ actual truncation).*
 
 ## 4. Simplification / refactoring backlog
 
+*Cleared 2026-07-12.* Notes: the SSE parse loop had 3 live copies (not ~5) — now
+`web/lib/sse.ts`; `_MAX_BATCH_CHARS`/double `MAX_BATCH_CHARS` had already gone with
+the C-5 fix; ASR model IDs now flow from `asr-catalog.ts` into prefs and the create
+route, only the Prisma column default remains hand-synced (schema can't import TS).
+
 Independent of the migration (worth doing regardless):
 
 - **api/** dead code: `translators/riva.py` is a `NotImplementedError` stub (plus its
