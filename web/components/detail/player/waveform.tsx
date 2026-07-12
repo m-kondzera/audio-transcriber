@@ -6,12 +6,7 @@ import WaveSurfer from "wavesurfer.js";
 import type { MutableRefObject } from "react";
 import { WaveformSkeleton } from "./waveform-skeleton";
 
-type Ctl = {
-  play: () => void;
-  pause: () => void;
-  seekTo: (sec: number) => void;
-  setSpeed: (r: number) => void;
-};
+import type { WaveformHandle as Ctl } from "../use-detail-state";
 
 type Callbacks = {
   onReady: (durationSec: number) => void;

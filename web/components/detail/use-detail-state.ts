@@ -1,10 +1,19 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { WaveformHandle } from "@/components/waveform-player";
 import type { DetailTab } from "./tab-rail";
 
 export type { DetailTab };
+
+// The imperative surface the waveform player exposes to the rest of the
+// detail view. Single definition — player/waveform.tsx implements it and
+// player-bar.tsx forwards it.
+export type WaveformHandle = {
+  play: () => void;
+  pause: () => void;
+  seekTo: (sec: number) => void;
+  setSpeed: (r: number) => void;
+};
 
 export function useDetailState() {
   const [activeTab, setActiveTab] = useState<DetailTab>("summary");

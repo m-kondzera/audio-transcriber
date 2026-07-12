@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
+import { DEFAULT_MODEL_ID } from "@/lib/asr-catalog";
 
 export const runtime = "nodejs";
 
@@ -105,7 +106,7 @@ export async function POST(req: Request): Promise<Response> {
     body.sourceName?.replace(/\.[^.]+$/, "") ||
     (body.sourceType === "youtube" ? "YouTube transcript" : "Untitled transcript");
 
-  const asrModel = body.asrModel ?? "parakeet-1.1b-rnnt-multilingual";
+  const asrModel = body.asrModel ?? DEFAULT_MODEL_ID;
   const t = await prisma.transcript.create({
     data: {
       userId: user.id,

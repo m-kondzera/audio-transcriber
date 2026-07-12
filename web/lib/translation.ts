@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { sseEvents } from "@/lib/sse";
 
 export type TranslatedSegment = {
   id: number;
@@ -76,30 +77,17 @@ export function useTranslation(
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const chunks = buf.split("\n\n");
-        buf = chunks.pop() ?? "";
-        for (const c of chunks) {
-          const line = c.replace(/^data:\s*/, "").trim();
-          if (!line) continue;
-          let obj: Record<string, unknown>;
-          try { obj = JSON.parse(line); } catch { continue; }
-          if (obj.type === "progress") {
-            setProgress({ done: Number(obj.done ?? 0), total: Number(obj.total ?? 0) });
-          } else if (obj.type === "result") {
-            onResult(obj);
-          } else if (obj.type === "done") {
-            if (obj.cache === true && obj.row) onResult({ type: "result", ...(obj.row as object) });
-            setState("done");
-          } else if (obj.type === "error") {
-            setError(String(obj.message ?? "translation_failed"));
-            setState("error");
-          }
+      for await (const obj of sseEvents<Record<string, unknown>>(reader)) {
+        if (obj.type === "progress") {
+          setProgress({ done: Number(obj.done ?? 0), total: Number(obj.total ?? 0) });
+        } else if (obj.type === "result") {
+          onResult(obj);
+        } else if (obj.type === "done") {
+          if (obj.cache === true && obj.row) onResult({ type: "result", ...(obj.row as object) });
+          setState("done");
+        } else if (obj.type === "error") {
+          setError(String(obj.message ?? "translation_failed"));
+          setState("error");
         }
       }
       if (stateRef.current !== "error") setState("done");

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Segment } from "@/lib/segments";
 import type { Chapter, Highlight } from "@/lib/insights";
 import { parseBigSummary, type BigSummary, type ActionsState } from "@/lib/big-summary";
+import { sseEvents } from "@/lib/sse";
 
 export type InsightKind = "big_summary" | "chapters" | "highlights";
 
@@ -111,7 +112,6 @@ export function useTranscriptionStream({
     const controller = new AbortController();
     let cancelled = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-    let buffer = "";
 
     async function run() {
       try {
@@ -128,14 +128,8 @@ export function useTranscriptionStream({
           return;
         }
         reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split("\n\n");
-          buffer = parts.pop() ?? "";
-          for (const part of parts) handleLine(part);
+        for await (const event of sseEvents<PipelineEvent>(reader)) {
+          handleEvent(event);
         }
       } catch (err) {
         if (cancelled || controller.signal.aborted) return;
@@ -144,17 +138,7 @@ export function useTranscriptionStream({
       }
     }
 
-    function handleLine(raw: string) {
-      const line = raw.trim();
-      if (!line.startsWith("data:")) return;
-      const payload = line.slice(5).trim();
-      if (!payload) return;
-      let event: PipelineEvent;
-      try {
-        event = JSON.parse(payload) as PipelineEvent;
-      } catch {
-        return;
-      }
+    function handleEvent(event: PipelineEvent) {
       if (event.type === "progress") {
         setStatus("processing");
         setProgress(event.pct);
@@ -297,34 +281,19 @@ export function useTranscriptionStream({
         });
         if (!res.ok || !res.body) throw new Error(await res.text());
         const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = "";
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const parts = buf.split("\n\n");
-          buf = parts.pop() ?? "";
-          for (const p of parts) {
-            const line = p.trim();
-            if (!line.startsWith("data:")) continue;
-            const payload = line.slice(5).trim();
-            if (!payload) continue;
-            try {
-              const ev = JSON.parse(payload);
-              if (ev.type === "insight" && ev.status === "done") {
-                if (kind === "big_summary") {
-                  setBigSummary(parseBigSummary(ev.data));
-                } else if (kind === "chapters") {
-                  setChapters(Array.isArray(ev.data) ? ev.data : []);
-                } else {
-                  setHighlights(Array.isArray(ev.data) ? ev.data : []);
-                }
-                setter("idle");
-              } else if (ev.type === "insight" && ev.status === "error") {
-                setter("error");
-              }
-            } catch {}
+        type InsightEvent = { type?: string; status?: string; data?: unknown };
+        for await (const ev of sseEvents<InsightEvent>(reader)) {
+          if (ev.type === "insight" && ev.status === "done") {
+            if (kind === "big_summary") {
+              setBigSummary(parseBigSummary(ev.data as Parameters<typeof parseBigSummary>[0]));
+            } else if (kind === "chapters") {
+              setChapters(Array.isArray(ev.data) ? ev.data : []);
+            } else {
+              setHighlights(Array.isArray(ev.data) ? ev.data : []);
+            }
+            setter("idle");
+          } else if (ev.type === "insight" && ev.status === "error") {
+            setter("error");
           }
         }
       } catch {

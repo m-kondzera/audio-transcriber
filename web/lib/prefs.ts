@@ -1,16 +1,20 @@
 // web/lib/prefs.ts
 import { z } from "zod";
 import { prisma } from "./prisma";
+import { ASR_MODELS, DEFAULT_MODEL_ID, type AsrModelId } from "./asr-catalog";
+
+// Derived from the catalog so the selectable set can't drift from it. (The
+// Prisma column default is still hand-synced — schema files can't import TS.)
+const SELECTABLE_MODEL_IDS = ASR_MODELS.filter((m) => m.available).map(
+  (m) => m.id,
+) as [AsrModelId, ...AsrModelId[]];
 
 export const PreferencesSchema = z.object({
   schemaVersion: z.literal(1),
   accent: z.enum(["mint", "sage", "amber", "lilac", "coral", "electric"]),
   theme: z.enum(["dark", "light", "system"]),
   density: z.enum(["compact", "comfortable"]),
-  defaultAsrModel: z.enum([
-    "parakeet-1.1b-rnnt-multilingual",
-    "whisper-large-v3",
-  ]),
+  defaultAsrModel: z.enum(SELECTABLE_MODEL_IDS),
   defaultLanguage: z.string().min(1).max(16),
   defaultDiarize: z.boolean(),
   autoTranslateToEn: z.boolean(),
@@ -25,7 +29,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   accent: "mint",
   theme: "system",
   density: "comfortable",
-  defaultAsrModel: "parakeet-1.1b-rnnt-multilingual",
+  defaultAsrModel: DEFAULT_MODEL_ID,
   defaultLanguage: "multi",
   defaultDiarize: true,
   autoTranslateToEn: false,

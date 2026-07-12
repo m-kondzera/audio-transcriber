@@ -2,14 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import {
-  contentTypeFor, exportSegments, fileExtFor, parseExportOptions,
+  fileExtFor, parseExportOptions,
   type ExportFormat,
 } from "@/lib/exporters";
-import { exportToDocx } from "@/lib/exporters/docx";
-import { exportToPdf } from "@/lib/exporters/pdf";
+import { renderExport, safeExportName } from "@/lib/exporters/render";
 import { parseSegments } from "@/lib/segments";
-import { parseChapters, parseHighlights } from "@/lib/insights";
-import { parseBigSummary } from "@/lib/big-summary";
 import { zipStream } from "@/lib/exporters/zip";
 
 export const runtime = "nodejs";
@@ -49,25 +46,9 @@ export async function POST(req: Request): Promise<Response> {
   const fmt = body.format;
   async function* entries() {
     for (const t of rows) {
-      const safeName =
-        t.title.replace(/[^a-z0-9\-_.]+/gi, "_").slice(0, 80) || t.id;
       const segments = parseSegments(t.segments);
-      const chapters = parseChapters(t.chapters);
-      const highlights = parseHighlights(t.highlights);
-      const summary = parseBigSummary(t.summaryJson);
-
-      let body: Buffer | string;
-      if (fmt === "docx") {
-        body = await exportToDocx({ transcript: t, segments, chapters, highlights, summary, opts });
-      } else if (fmt === "pdf") {
-        body = await exportToPdf({ transcript: t, segments, chapters, highlights, summary, opts });
-      } else {
-        body = exportSegments(segments, fmt, {
-          title: t.title, language: t.language,
-          opts, chapters, highlights, summary,
-        });
-      }
-      yield { name: `${safeName}.${fileExtFor(fmt)}`, body };
+      const body = await renderExport(t, segments, fmt, opts);
+      yield { name: `${safeExportName(t.title, t.id)}.${fileExtFor(fmt)}`, body };
     }
   }
 

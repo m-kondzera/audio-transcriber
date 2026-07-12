@@ -3,16 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import {
   contentTypeFor,
-  exportSegments,
   fileExtFor,
   parseExportOptions,
   type ExportFormat,
 } from "@/lib/exporters";
-import { exportToDocx } from "@/lib/exporters/docx";
-import { exportToPdf } from "@/lib/exporters/pdf";
+import { renderExport, safeExportName } from "@/lib/exporters/render";
 import { parseSegments, type Segment } from "@/lib/segments";
-import { parseChapters, parseHighlights } from "@/lib/insights";
-import { parseBigSummary } from "@/lib/big-summary";
 
 export const runtime = "nodejs";
 
@@ -37,9 +33,6 @@ export async function GET(req: Request, ctx: Params): Promise<Response> {
   if (!t) return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const baseSegs = parseSegments(t.segments);
-  const chapters = parseChapters(t.chapters);
-  const highlights = parseHighlights(t.highlights);
-  const summary = parseBigSummary(t.summaryJson);
 
   let segments: Segment[] = baseSegs;
   if (content !== "original") {
@@ -69,30 +62,14 @@ export async function GET(req: Request, ctx: Params): Promise<Response> {
     }
   }
 
-  const safeName =
-    t.title.replace(/[^a-z0-9\-_.]+/gi, "_").slice(0, 80) || "transcript";
   const headers = {
     "Content-Type": contentTypeFor(fmt),
-    "Content-Disposition": `attachment; filename="${safeName}.${fileExtFor(fmt)}"`,
+    "Content-Disposition": `attachment; filename="${safeExportName(t.title)}.${fileExtFor(fmt)}"`,
     "Cache-Control": "no-store",
   };
 
-  if (fmt === "docx") {
-    const buf = await exportToDocx({ transcript: t, segments, chapters, highlights, summary, opts });
-    return new Response(new Uint8Array(buf), { headers });
-  }
-  if (fmt === "pdf") {
-    const buf = await exportToPdf({ transcript: t, segments, chapters, highlights, summary, opts });
-    return new Response(new Uint8Array(buf), { headers });
-  }
-
-  const body = exportSegments(segments, fmt, {
-    title: t.title,
-    language: t.language,
-    opts,
-    chapters,
-    highlights,
-    summary,
+  const body = await renderExport(t, segments, fmt, opts);
+  return new Response(typeof body === "string" ? body : new Uint8Array(body), {
+    headers,
   });
-  return new Response(body, { headers });
 }

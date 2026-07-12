@@ -13,12 +13,7 @@ import { ExportQuickPopover } from "../export/export-popover";
 import { MoveToFolderButton } from "@/components/move-to-folder";
 import { formatDuration } from "@/lib/format";
 
-type Ctl = {
-  play: () => void;
-  pause: () => void;
-  seekTo: (sec: number) => void;
-  setSpeed: (r: number) => void;
-};
+import type { WaveformHandle as Ctl } from "../use-detail-state";
 
 export function PlayerBar({
   transcriptId,
