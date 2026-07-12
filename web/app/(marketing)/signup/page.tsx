@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { SignupForm } from "./signup-form";
-import { GoogleButton } from "@/components/auth/google-button";
 
 export default function SignupPage() {
   return (
@@ -11,17 +10,9 @@ export default function SignupPage() {
           Start transcribing in under a minute.
         </p>
 
-        <div className="mt-6 space-y-3">
-          <GoogleButton />
+        <div className="mt-6">
+          <SignupForm />
         </div>
-
-        <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted">
-          <div className="h-px flex-1 bg-border" />
-          or
-          <div className="h-px flex-1 bg-border" />
-        </div>
-
-        <SignupForm />
 
         <p className="mt-6 text-center text-sm text-foreground/70">
           Already have an account?{" "}

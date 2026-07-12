@@ -1,19 +1,13 @@
 import type { NextAuthConfig } from "next-auth";
-import Google from "next-auth/providers/google";
 
 export const authConfig = {
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
-  providers: [
-    // No allowDangerousEmailAccountLinking: credentials signup has no email
-    // verification, so auto-linking would let an attacker who pre-registered
-    // a victim's email keep password access after the victim's Google
-    // sign-in linked the accounts (S-1).
-    Google({
-      clientId: process.env.AUTH_GOOGLE_ID,
-      clientSecret: process.env.AUTH_GOOGLE_SECRET,
-    }),
-  ],
+  // Credentials-only (self-hosting spec A-1). Google OAuth was dropped:
+  // credentials signup has no email verification, so any OAuth linking is an
+  // account-takeover vector (S-1), and a self-hosted instance shouldn't
+  // depend on Google anyway. The Credentials provider lives in auth.ts.
+  providers: [],
   callbacks: {
     async jwt({ token, user }) {
       if (user?.id) token.sub = user.id;
