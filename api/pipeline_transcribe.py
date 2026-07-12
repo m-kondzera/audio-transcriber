@@ -8,6 +8,7 @@ segments, words, detected language, used backend, and any fallback metadata.
 from __future__ import annotations
 
 import asyncio
+import math
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -54,7 +55,7 @@ async def run_transcribe(
             return
 
         if bk.supports_word_timestamps and audio.should_chunk(duration):
-            total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
+            total = max(1, math.ceil(duration / max(1, settings.CHUNK_MAX_SECONDS)))
             for i, (chunk_bytes, offset_sec) in enumerate(
                 audio.chunk_wav_to_bytes(wav_path)
             ):
@@ -80,7 +81,7 @@ async def run_transcribe(
             return
 
         if audio.should_chunk(duration):
-            total = max(1, int(duration // max(1, settings.CHUNK_MAX_SECONDS)) + 1)
+            total = max(1, math.ceil(duration / max(1, settings.CHUNK_MAX_SECONDS)))
             for i, (chunk_bytes, offset_sec) in enumerate(
                 audio.chunk_wav_to_bytes(wav_path)
             ):

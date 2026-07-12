@@ -142,7 +142,9 @@ def chapters(segments: list[Segment]) -> ChaptersResult | None:
                 continue
             cleaned.append(ChapterItem(
                 title=ch.title, start=snapped_start,
-                end=max(snapped_start, ch.end),
+                # Clamp to audio end (last boundary) — the LLM sometimes
+                # invents an end past the final segment.
+                end=min(max(snapped_start, ch.end), boundaries[-1]),
             ))
         if 3 <= len(cleaned) <= 10:
             return ChaptersResult(chapters=cleaned)

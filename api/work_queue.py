@@ -21,7 +21,7 @@ class WorkerPool:
     def __init__(self, *, concurrency: int, handler: Handler) -> None:
         self._concurrency = concurrency
         self._handler = handler
-        self._queue: asyncio.Queue[str] = asyncio.Queue()
+        self._queue: asyncio.Queue[str | object] = asyncio.Queue()
         self._tasks: list[asyncio.Task[None]] = []
         self._stopping = False
 
@@ -54,9 +54,11 @@ class WorkerPool:
             if id is _STOP_SENTINEL:
                 return
             try:
-                await self._handler(id)
+                await self._handler(str(id))
             except Exception:
                 log.exception("handler failed id=%s", id)
 
 
-_STOP_SENTINEL = "__stop__"
+# A unique object compared with `is` — a string sentinel would collide with a
+# legitimately enqueued id of the same value (and relied on interning).
+_STOP_SENTINEL = object()

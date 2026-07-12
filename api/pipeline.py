@@ -247,8 +247,12 @@ async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
                 }
             yield {"type": "insight", "kind": "big_summary", "status": "done", "data": data}
         else:
+            # partial: the frontend can show the summary immediately, but the
+            # DB write waits for the final (tldr_long-merged) event below —
+            # otherwise summaryJson is written twice with a minutes-long
+            # window where readers see it without tldr_long.
             yield {"type": "insight", "kind": "big_summary", "status": "done",
-                   "data": bs.model_dump()}
+                   "partial": True, "data": bs.model_dump()}
     except Exception as exc:  # noqa: BLE001
         yield {"type": "insight", "kind": "big_summary",
                "status": "error", "message": str(exc)}
@@ -283,11 +287,17 @@ async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
                       f"(duration {result.duration_sec or 'n/a'}s)")
                 yield {"type": "warning", "kind": "long_summary_empty",
                        "message": "long-form summary unavailable"}
+                # Final (persisted) event: the earlier one was partial-only.
+                yield {"type": "insight", "kind": "big_summary", "status": "done",
+                       "data": bs.model_dump()}
         except Exception as exc:  # noqa: BLE001
             traceback.print_exception(exc)
             print(f"[pipeline] long_summary raised: {exc}")
             yield {"type": "warning", "kind": "long_summary_failed",
                    "message": str(exc)}
+            # Persist the summary we do have — the partial event was not written.
+            yield {"type": "insight", "kind": "big_summary", "status": "done",
+                   "data": bs.model_dump()}
 
     try:
         yield {"type": "insight", "kind": "highlights", "status": "start"}

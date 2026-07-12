@@ -124,7 +124,9 @@ async def _job_handler(id: str) -> None:
                     audio_path=storage.audio_key(id) if ev.get("audio_ok") else "",
                     asr_model=ev.get("asr_model") or job["requested_asr_model"],
                 )
-            elif et == "insight" and ev.get("status") == "done":
+            # Partial insight events are display-only (early big_summary
+            # before tldr_long merges in); the final event persists.
+            elif et == "insight" and ev.get("status") == "done" and not ev.get("partial"):
                 await asyncio.to_thread(
                     db_mod.write_insight,
                     id,
