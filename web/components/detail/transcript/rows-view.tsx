@@ -11,6 +11,7 @@ export function RowsView({
   view,
   onSeek,
   activeIndex,
+  currentTime,
   matchesBySegment,
   activeMatchIndex,
   allMatches,
@@ -21,6 +22,7 @@ export function RowsView({
   view: TranscriptView;
   onSeek: (sec: number) => void;
   activeIndex: number;
+  currentTime: number;
   matchesBySegment: Map<number, Array<{ start: number; length: number }>>;
   activeMatchIndex: number;
   allMatches: Array<{ segmentIndex: number; start: number; length: number }>;
@@ -46,6 +48,8 @@ export function RowsView({
               view={view}
               onSeek={onSeek}
               isActive={originalIndex === activeIndex}
+              words={s.words}
+              activeTime={originalIndex === activeIndex ? currentTime : null}
               matches={segMatches.map((m) => {
                 const isActive =
                   activeMatchIndex >= 0 &&

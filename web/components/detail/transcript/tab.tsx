@@ -253,6 +253,7 @@ export function TranscriptTab({
           view={view}
           onSeek={onSeek}
           activeIndex={activeIndex}
+          currentTime={currentTime}
           matchesBySegment={matchesBySegment}
           activeMatchIndex={activeMatchIndex}
           allMatches={allMatches}

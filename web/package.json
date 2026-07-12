@@ -7,7 +7,7 @@
     "build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/storage-fs.test.ts",
+    "test": "tsx --test tests/storage-fs.test.ts tests/word-map.test.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

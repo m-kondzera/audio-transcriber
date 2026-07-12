@@ -1,9 +1,11 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Check, Copy, Play, X } from "lucide-react";
 import { formatDuration } from "@/lib/format";
-import { renderWithMatches } from "./segment-helpers";
+import type { Word } from "@/lib/segments";
+import { mapWordsToText } from "@/lib/word-map";
+import { renderWithMatches, renderWordSpans } from "./segment-helpers";
 import { useCopyFeedback } from "../use-copy-feedback";
 import type { TranscriptView } from "./types";
 
@@ -18,6 +20,8 @@ function TranscriptSegmentImpl({
   onSeek,
   isActive,
   matches,
+  words,
+  activeTime,
 }: {
   index: number;
   original: string;
@@ -29,8 +33,21 @@ function TranscriptSegmentImpl({
   onSeek: (sec: number) => void;
   isActive: boolean;
   matches: Array<{ start: number; length: number; isActiveMatch: boolean }>;
+  words?: Word[];
+  // Playback position while this row is active, else null. Only the active
+  // row receives ticks, so the memo comparator keeps the rest of the list
+  // from re-rendering.
+  activeTime: number | null;
 }) {
   void index;
+  // Word→char-range mapping for word-level seek/highlight. Empty when the
+  // backend produced no word timestamps or the text was edited (mapping
+  // bails) — rendering then falls back to plain text.
+  const mappedWords = useMemo(
+    () => (words && words.length > 0 ? mapWordsToText(original, words) : []),
+    [original, words],
+  );
+  const useWordSpans = mappedWords.length > 0 && matches.length === 0;
   const { copy, status: copyStatus } = useCopyFeedback();
   const CopyIcon = copyStatus === "copied" ? Check : copyStatus === "failed" ? X : Copy;
   const copyColor =
@@ -82,7 +99,9 @@ function TranscriptSegmentImpl({
 
         {view === "original" ? (
           <p className="text-[15px] leading-[1.65]" style={{ color: "var(--fg)" }}>
-            {renderWithMatches(original, matches)}
+            {useWordSpans
+              ? renderWordSpans(original, mappedWords, activeTime, onSeek)
+              : renderWithMatches(original, matches)}
           </p>
         ) : null}
 
@@ -167,6 +186,8 @@ export const TranscriptSegment = memo(TranscriptSegmentImpl, (prev: SegmentProps
     prev.view === next.view &&
     prev.onSeek === next.onSeek &&
     prev.isActive === next.isActive &&
+    prev.words === next.words &&
+    prev.activeTime === next.activeTime &&
     prev.matches.length === next.matches.length &&
     prev.matches.every((m, i) => {
       const n = next.matches[i];
