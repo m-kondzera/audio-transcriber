@@ -148,6 +148,10 @@ consistent with the code I read, but re-confirm before fixing.
 
 ### P2 — Minor
 
+*All items below fixed 2026-07-12, except the `api/health` note (informational,
+left as-is) and the uncommitted-`tldr-card` item (fixed — `isClamped` now tracks
+actual truncation).*
+
 - Whole transcript list re-renders on every playback tick — `onTimeUpdate` from
   `waveform.tsx:102` propagates unmemoized through `TranscriptSegment`; add
   `React.memo`. Noticeable on hour-long transcripts. (agent)
