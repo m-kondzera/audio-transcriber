@@ -36,7 +36,9 @@ export async function GET(req: Request, ctx: Params): Promise<Response> {
   const end = range.kind === "partial" ? range.end : size - 1;
 
   const headers: Record<string, string> = {
-    "Content-Type": "audio/wav",
+    // New rows store Ogg/Opus; rows from before the Phase 5 switch still
+    // point at their .wav key.
+    "Content-Type": t.audioPath.endsWith(".opus") ? "audio/ogg" : "audio/wav",
     "Accept-Ranges": "bytes",
     "Content-Length": String(end - start + 1),
     "Cache-Control": "private, no-store",

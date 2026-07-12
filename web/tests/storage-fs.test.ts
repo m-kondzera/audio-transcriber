@@ -32,7 +32,7 @@ function streamOf(...chunks: Uint8Array[]): ReadableStream<Uint8Array> {
 test("key helpers match the shared layout", () => {
   assert.equal(sourceKey("abc", ".mp3"), "source/abc.mp3");
   assert.equal(sourceKey("abc", "mp3"), "source/abc.mp3");
-  assert.equal(audioKey("abc"), "audio/abc.wav");
+  assert.equal(audioKey("abc"), "audio/abc.opus");
 });
 
 test("resolveKey rejects traversal and empty keys", () => {

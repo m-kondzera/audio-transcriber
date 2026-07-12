@@ -128,6 +128,35 @@ def normalize_to_wav(src: str | Path, dst: str | Path) -> Path:
     return dst
 
 
+def encode_opus(src: str | Path, dst: str | Path) -> Path:
+    """Encode audio to Ogg/Opus for playback storage.
+
+    24 kbps VBR voip-tuned Opus is transparent for 16 kHz mono speech and
+    ~20x smaller than the PCM WAV the pipeline transcribes from.
+    """
+    src = Path(src)
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    ffmpeg = resolve_ffmpeg()
+    _run(
+        [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(src),
+            "-vn",
+            "-c:a",
+            "libopus",
+            "-b:a",
+            "24k",
+            "-application",
+            "voip",
+            str(dst),
+        ]
+    )
+    return dst
+
+
 def should_chunk(duration_sec: float) -> bool:
     return duration_sec > settings.CHUNK_MAX_SECONDS
 

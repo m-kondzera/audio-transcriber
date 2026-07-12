@@ -42,7 +42,10 @@ def upload_file(src: Path, key: str, content_type: str = "application/octet-stre
 
 
 def audio_key(transcript_id: str) -> str:
-    return f"audio/{transcript_id}.wav"
+    # Playback audio is Ogg/Opus (~20x smaller than the 16k mono WAV).
+    # Rows created before the switch still point at their stored .wav key —
+    # consumers must use the row's audioPath, never rebuild it from the id.
+    return f"audio/{transcript_id}.opus"
 
 
 def source_ext_from_key(key: str) -> str:

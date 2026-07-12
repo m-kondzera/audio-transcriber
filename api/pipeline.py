@@ -1,10 +1,10 @@
 """Drive one transcription job end-to-end as an async event stream.
 
-``run_job(job)`` downloads (or pulls from R2) the source, normalizes to WAV,
-transcribes with Parakeet->Whisper fallback, applies diarization post-
-processing, uploads the normalized WAV, emits the result, and generates
-insights. It yields raw event dicts; SSE framing belongs to the caller.
-Blocking work (yt-dlp, ffmpeg, R2, LLM) runs inside ``asyncio.to_thread``.
+``run_job(job)`` acquires the source (yt-dlp or local storage), normalizes to
+WAV, transcribes with Parakeet->Whisper fallback, applies diarization post-
+processing, persists an Ogg/Opus playback encode, emits the result, and
+generates insights. It yields raw event dicts; SSE framing belongs to the
+caller. Blocking work (yt-dlp, ffmpeg, LLM) runs inside ``asyncio.to_thread``.
 """
 from __future__ import annotations
 
@@ -117,11 +117,14 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
             segments = asr.regroup_by_speaker(wds)
             yield {"type": "progress", "stage": "diarize", "pct": 100}
 
-        # 5) Persist the normalized WAV to storage so the web app can stream
-        #    it back for playback. Retry transient errors; if it still fails,
-        #    emit a warning so the frontend can surface the lost-playback
-        #    state, and flag the result so audioPath is NOT stamped (C-6).
-        upload_err = await asyncio.to_thread(_upload_with_retries, wav_path, transcript_id)
+        # 5) Encode the normalized WAV to Ogg/Opus and persist it so the web
+        #    app can stream it back for playback. Retry transient errors; if
+        #    it still fails, emit a warning so the frontend can surface the
+        #    lost-playback state, and flag the result so audioPath is NOT
+        #    stamped (C-6).
+        upload_err = await asyncio.to_thread(
+            _persist_playback_audio, wav_path, transcript_id, tmp_dir
+        )
         if upload_err is not None:
             traceback.print_exception(upload_err)
             print(f"[pipeline] WAV upload failed for {transcript_id}: {upload_err}")
@@ -178,20 +181,30 @@ async def run_job(job: dict) -> AsyncIterator[dict]:
         tmp.cleanup()
 
 
-def _upload_with_retries(wav_path: Path, transcript_id: str) -> Exception | None:
-    """Persist the normalized WAV to storage with bounded retries.
+def _persist_playback_audio(
+    wav_path: Path, transcript_id: str, tmp_dir: Path
+) -> Exception | None:
+    """Encode the normalized WAV to Ogg/Opus and persist it with bounded
+    retries.
 
     Writes can fail transiently (e.g. a scanner holding a lock on Windows);
     a handful of retries with backoff converts routine flakiness into a
     success; only persistent failures fall through.
 
-    Returns ``None`` on success, or the last exception on failure.
+    Returns ``None`` on success, or the last exception on failure (the caller
+    then skips stamping ``audioPath`` — C-6).
     """
+    try:
+        opus_path = audio.encode_opus(
+            wav_path, Path(tmp_dir) / f"{transcript_id}.opus"
+        )
+    except Exception as exc:  # noqa: BLE001
+        return exc
     last: Exception | None = None
     for attempt in range(3):
         try:
             storage.upload_file(
-                wav_path, storage.audio_key(transcript_id), content_type="audio/wav"
+                opus_path, storage.audio_key(transcript_id), content_type="audio/ogg"
             )
             return None
         except Exception as exc:  # noqa: BLE001

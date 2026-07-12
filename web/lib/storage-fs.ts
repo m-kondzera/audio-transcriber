@@ -24,7 +24,9 @@ export function sourceKey(id: string, ext: string): string {
 }
 
 export function audioKey(id: string): string {
-  return `audio/${id}.wav`;
+  // Mirrors api/storage.py audio_key. Pre-switch rows keep their stored
+  // .wav audioPath — always read the row value, never rebuild from the id.
+  return `audio/${id}.opus`;
 }
 
 // Keys can originate from client-supplied DB values — never let one escape
