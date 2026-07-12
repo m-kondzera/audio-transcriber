@@ -134,14 +134,17 @@ consistent with the code I read, but re-confirm before fixing.
 - **C-8: Concurrent segment edits lose data; text desync.**
   `web/.../use-transcription-stream.ts:229` rebuilds `text` by `join(" ")` (doesn't
   match backend detokenization) from a stale `segments` closure — two quick edits and
-  the second overwrites the first. (agent)
+  the second overwrites the first. (agent) **Fixed 2026-07-12:** edits compose via a
+  ref mirror, PATCHes serialized, text join mirrors `pipeline.run_job`.
 - **C-9: Non-atomic transcript creation.** `web/app/api/transcriptions/route.ts:89-115`
   does `create` then `update` for `audioPath`; a failure in between leaves
   `audioPath:""`. Pre-generate the ID (cuid) and write once. (agent)
   **Fixed in Phase 1** (single create; api stamps `audioPath` on success per C-6).
 - **C-10: PDF export renders tofu for non-Latin scripts.** `web/lib/exporters/pdf.tsx:13`
   uses built-in Helvetica (Latin-1) while the catalog advertises Cyrillic/CJK/Arabic.
-  Embed a Unicode font (e.g. Noto Sans subset). (agent)
+  Embed a Unicode font (e.g. Noto Sans subset). (agent) **Fixed 2026-07-12:** vendored
+  Noto Sans (regular/bold/italic) in `web/public/pdf-fonts/` — Latin/Cyrillic/Greek
+  covered; CJK/Arabic would need additional Noto families.
 
 ### P2 — Minor
 
