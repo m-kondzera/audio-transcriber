@@ -261,8 +261,9 @@ migration is an operator action in the runbook, not code.)
   `STORAGE_DIR` volume for api+web. No `ollama` container while Phase 3 is deferred.
   API and Postgres on the internal network only; only web (or a reverse proxy w/ TLS)
   is published. API keeps outbound access to the NVIDIA endpoints.
-- Web changes: `AUTH_URL` + `AUTH_TRUST_HOST=true` (off Vercel), drop Google provider
-  (S-1/A-1), vendor fonts via `next/font/local` (build currently fetches Google Fonts),
+- Web changes: `AUTH_URL` + `AUTH_TRUST_HOST=true` (off Vercel), Google provider
+  env-gated (A-1 revised — optional, off when creds unset), vendor fonts via
+  `next/font/local` (build currently fetches Google Fonts),
   run `prisma migrate deploy` as a startup/init step instead of inside `build`
   (build currently requires a reachable DB).
 - Data migration: `pg_dump` Neon → restore locally; `rclone` R2 bucket → `STORAGE_DIR`.
@@ -282,8 +283,13 @@ migration is an operator action in the runbook, not code.)
 
 ## 6. Assumptions & open questions
 
-- **A-1 Auth:** assumed credentials-only for self-hosting (drop Google OAuth). If Google
-  must stay, S-1 needs email verification instead.
+- **A-1 Auth:** ~~assumed credentials-only for self-hosting (drop Google OAuth)~~
+  **Revised 2026-07-12 (user decision): Google OAuth stays**, env-gated on
+  `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` (provider and button absent when unset, so a
+  bare self-hosted deploy is credentials-only). S-1's takeover vector stays closed by
+  the Phase 0 removal of `allowDangerousEmailAccountLinking` — a Google sign-in against
+  an existing credentials email errors instead of linking. Email verification is only
+  needed if auto-linking is ever reintroduced.
 - **A-2 Hardware:** ~~unspecified~~ **Resolved 2026-07-12:** no dedicated NVIDIA GPU on
   the target host. Consequence: local inference (Phases 2/3) deferred; NVIDIA cloud APIs
   stay for ASR + LLM.

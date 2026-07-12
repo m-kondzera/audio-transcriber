@@ -89,6 +89,9 @@ services:
       API_BASE_URL: http://api:8000
       API_TOKEN: ${API_TOKEN}
       STORAGE_DIR: /data/scribe
+      # Optional Google sign-in: leave empty for credentials-only auth.
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
     volumes:
       - scribe-storage:/data/scribe
     depends_on:

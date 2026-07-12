@@ -18,8 +18,9 @@ cp .env.example .env   # fill in the "Docker Compose" section only
 docker compose up -d --build
 ```
 
-Then open `http://<host>:3000`, sign up (credentials-only — Google OAuth was
-removed, spec A-1), upload an audio file, and watch the pipeline run.
+Then open `http://<host>:3000`, sign up, upload an audio file, and watch the
+pipeline run. Auth is credentials-based; Google sign-in appears only if
+`AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` are set in `.env` (spec A-1).
 
 What happens on `up`:
 

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { SignupForm } from "./signup-form";
 import { GoogleButton } from "@/components/auth/google-button";
+import { googleEnabled } from "@/auth.config";
+
+// googleEnabled depends on runtime env — without this the page would be
+// statically prerendered at image build time (which has no env) and bake
+// the Google button away. Login is already dynamic via searchParams.
+export const dynamic = "force-dynamic";
 
 export default function SignupPage() {
   return (
@@ -11,17 +17,23 @@ export default function SignupPage() {
           Start transcribing in under a minute.
         </p>
 
-        <div className="mt-6 space-y-3">
-          <GoogleButton />
-        </div>
+        {googleEnabled && (
+          <>
+            <div className="mt-6 space-y-3">
+              <GoogleButton />
+            </div>
 
-        <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted">
-          <div className="h-px flex-1 bg-border" />
-          or
-          <div className="h-px flex-1 bg-border" />
-        </div>
+            <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted">
+              <div className="h-px flex-1 bg-border" />
+              or
+              <div className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        )}
 
-        <SignupForm />
+        <div className={googleEnabled ? "" : "mt-6"}>
+          <SignupForm />
+        </div>
 
         <p className="mt-6 text-center text-sm text-foreground/70">
           Already have an account?{" "}
