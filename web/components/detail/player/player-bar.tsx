@@ -33,8 +33,6 @@ export function PlayerBar({
   waveRef,
   src,
   folderId,
-  sourceType,
-  sourceUrl,
   onBack,
   onTogglePlay,
   onSkip,
@@ -58,8 +56,6 @@ export function PlayerBar({
   waveRef: MutableRefObject<Ctl | null>;
   src: string;
   folderId: string | null;
-  sourceType: string;
-  sourceUrl: string | null;
   onBack?: () => void;
   onTogglePlay: () => void;
   onSkip: (delta: number) => void;
@@ -73,35 +69,7 @@ export function PlayerBar({
 }) {
   const remaining = Math.max(0, durationSec - currentTime);
   const [audioMissing, setAudioMissing] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
-  // Bumping the key remounts Waveform after a successful restore so its
-  // HEAD preflight re-runs against the now-present R2 object instead of
-  // trusting our stale `audioMissing=false`.
-  const [waveformKey, setWaveformKey] = useState(0);
-  const canRestore = sourceType === "youtube" && !!sourceUrl;
   const playbackDisabled = audioMissing;
-
-  const handleRestore = async () => {
-    if (restoring) return;
-    setRestoring(true);
-    setRestoreError(null);
-    try {
-      const res = await fetch(`/api/transcriptions/${transcriptId}/audio/restore`, {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || `restore failed (${res.status})`);
-      }
-      setAudioMissing(false);
-      setWaveformKey((k) => k + 1);
-    } catch (err) {
-      setRestoreError(err instanceof Error ? err.message : "restore failed");
-    } finally {
-      setRestoring(false);
-    }
-  };
 
   return (
     <div
@@ -214,15 +182,9 @@ export function PlayerBar({
 
         <div className="flex-1 min-w-0">
           {audioMissing ? (
-            <AudioUnavailablePanel
-              canRestore={canRestore}
-              restoring={restoring}
-              error={restoreError}
-              onRestore={handleRestore}
-            />
+            <AudioUnavailablePanel />
           ) : (
             <Waveform
-              key={waveformKey}
               src={src}
               speed={speed}
               waveRef={waveRef}
@@ -263,46 +225,19 @@ export function PlayerBar({
   );
 }
 
-function AudioUnavailablePanel({
-  canRestore,
-  restoring,
-  error,
-  onRestore,
-}: {
-  canRestore: boolean;
-  restoring: boolean;
-  error: string | null;
-  onRestore: () => void;
-}) {
+function AudioUnavailablePanel() {
   return (
     <div
-      className="flex h-[44px] items-center justify-between gap-3 rounded-md px-3"
+      className="flex h-[44px] items-center gap-2 rounded-md px-3"
       style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}
     >
       <div className="flex min-w-0 items-center gap-2 text-[12px]" style={{ color: "var(--muted)" }}>
         <VolumeX size={13} />
         <span className="shrink-0">Audio unavailable</span>
-        {error ? (
-          <span className="truncate text-[11px]" style={{ color: "var(--danger)" }} title={error}>
-            — {error}
-          </span>
-        ) : (
-          <span className="truncate text-[11px]">
-            — transcript intact; the WAV isn&rsquo;t in storage.
-          </span>
-        )}
+        <span className="truncate text-[11px]">
+          — transcript intact; the WAV isn&rsquo;t in storage.
+        </span>
       </div>
-      {canRestore ? (
-        <button
-          type="button"
-          onClick={onRestore}
-          disabled={restoring}
-          className="shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium transition-opacity disabled:opacity-50"
-          style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
-        >
-          {restoring ? "Restoring…" : "Restore audio"}
-        </button>
-      ) : null}
     </div>
   );
 }
