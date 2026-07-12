@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { audioKey } from "@/lib/r2";
 import { API_AUTH_HEADERS, API_BASE_URL } from "@/lib/config";
 
 export const runtime = "nodejs";
@@ -63,13 +62,22 @@ type CreateBody = {
   asrModel?: string;
 };
 
+// Uploads must reference a key our own upload route generated — this is a
+// filesystem path downstream, so shape-validate it (defense in depth on top
+// of resolveKey containment).
+const SOURCE_KEY_RE =
+  /^source\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,10}$/;
+
 export async function POST(req: Request): Promise<Response> {
   const user = await getCurrentUser();
   const body = (await req.json()) as CreateBody;
 
-  if (body.sourceType === "upload" && !body.sourceKey) {
+  if (
+    body.sourceType === "upload" &&
+    (!body.sourceKey || !SOURCE_KEY_RE.test(body.sourceKey))
+  ) {
     return NextResponse.json(
-      { error: "sourceKey required for upload" },
+      { error: "valid sourceKey required for upload" },
       { status: 400 },
     );
   }
@@ -95,9 +103,7 @@ export async function POST(req: Request): Promise<Response> {
       sourceUrl: body.sourceUrl ?? null,
       sourceName: body.sourceName ?? null,
       sourcePath: body.sourceType === "upload" ? body.sourceKey : null,
-      // audioPath is assigned lazily once the pipeline produces the normalized
-      // WAV. Pre-compute the canonical key so downstream playback can presign
-      // it without extra round-trips.
+      // Stamped by the api only after the WAV actually lands in storage (C-6).
       audioPath: "",
       language: body.language ?? "multi",
       translate: !!body.translate,
@@ -106,12 +112,6 @@ export async function POST(req: Request): Promise<Response> {
       requestedAsrModel: asrModel,
       status: "pending",
     },
-  });
-
-  // Now that we have the transcript id, stamp the canonical audio key.
-  await prisma.transcript.update({
-    where: { id: t.id },
-    data: { audioPath: audioKey(t.id) },
   });
 
   // Fire-and-forget enqueue. The FastAPI sweeper (30s) is the authoritative
