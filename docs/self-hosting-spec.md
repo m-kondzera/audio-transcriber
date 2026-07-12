@@ -76,6 +76,7 @@ consistent with the code I read, but re-confirm before fixing.
 - **S-4: Unbounded uploads.** `web/app/api/upload/route.ts` presigns any size/type
   (`size` accepted but never validated); 15-min presign can also expire mid-upload on
   slow links. Superseded by the Phase 1 local upload route, which must enforce a size cap.
+  **Fixed in Phase 1.**
 
 ### P1 — Correctness
 
@@ -119,7 +120,7 @@ consistent with the code I read, but re-confirm before fixing.
   stamps `audio_path=storage.audio_key(id)` unconditionally — DB points at a missing
   object (this is why `/audio/restore` and the web HEAD-preflight exist). Local
   storage in Phase 1 makes failure far rarer; still, only stamp `audioPath` on success
-  and the two workarounds can be deleted.
+  and the two workarounds can be deleted. **Fixed in Phase 1.**
 - **C-7: `/health` does a live LLM round-trip per hit** with no timeout and no cache
   (the docstring in `api/llm.py:23` claims a 60s cache that doesn't exist). A wedged
   LLM endpoint hangs health checks. *Fix:* short timeout + real 60s cache.
@@ -130,6 +131,7 @@ consistent with the code I read, but re-confirm before fixing.
 - **C-9: Non-atomic transcript creation.** `web/app/api/transcriptions/route.ts:89-115`
   does `create` then `update` for `audioPath`; a failure in between leaves
   `audioPath:""`. Pre-generate the ID (cuid) and write once. (agent)
+  **Fixed in Phase 1** (single create; api stamps `audioPath` on success per C-6).
 - **C-10: PDF export renders tofu for non-Latin scripts.** `web/lib/exporters/pdf.tsx:13`
   uses built-in Helvetica (Latin-1) while the catalog advertises Cyrillic/CJK/Arabic.
   Embed a Unicode font (e.g. Noto Sans subset). (agent)
@@ -195,7 +197,7 @@ C-2 (SSE race), C-3 (language normalization), C-5 (translation batching).
 slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-char
 `tldr_long` translates in batches.
 
-### Phase 1 — Local file storage (removes R2)
+### Phase 1 — Local file storage (removes R2) — shipped 2026-07-12
 - Rewrite `api/storage.py` as filesystem ops rooted at `STORAGE_DIR` (e.g. `/data/scribe`):
   same key layout (`source/<id>.<ext>`, `audio/<id>.wav`), `download_to` → copy,
   `upload_file` → atomic move. Keep the function signatures — callers don't change.
