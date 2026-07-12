@@ -30,33 +30,20 @@ export async function startNewTranscription(
 
   if (req.mode === "upload") {
     const { file } = req;
-    const presign = await fetch("/api/upload", {
+    const up = await fetch("/api/upload", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        filename: file.name,
-        contentType: file.type || "application/octet-stream",
-        size: file.size,
-      }),
-    });
-    if (!presign.ok) throw new Error((await presign.text()) || "Upload failed");
-    const {
-      uploadUrl,
-      sourceKey: key,
-      sourceName: name,
-      contentType,
-    } = (await presign.json()) as {
-      uploadUrl: string;
-      sourceKey: string;
-      sourceName: string;
-      contentType: string;
-    };
-    const put = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": contentType },
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        "X-Filename": encodeURIComponent(file.name),
+      },
       body: file,
     });
-    if (!put.ok) throw new Error(`Upload to storage failed (${put.status})`);
+    if (up.status === 413) throw new Error("File is too large");
+    if (!up.ok) throw new Error((await up.text()) || "Upload failed");
+    const { sourceKey: key, sourceName: name } = (await up.json()) as {
+      sourceKey: string;
+      sourceName: string;
+    };
     sourceKey = key;
     sourceName = name;
   }

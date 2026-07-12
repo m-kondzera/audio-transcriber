@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { extname } from "node:path";
-import { audioKey, deleteObject, sourceKey } from "./r2";
+import { audioKey, deleteObject, sourceKey } from "./storage-fs";
+
+// The extension lands in a filesystem path — anything odd becomes .bin
+// (ffmpeg sniffs the real container anyway).
+const SAFE_EXT = /^\.[a-z0-9]{1,10}$/i;
 
 export function newSourceKey(filename: string): { id: string; key: string; ext: string } {
   const id = randomUUID();
-  const ext = extname(filename) || ".bin";
+  const raw = extname(filename).toLowerCase();
+  const ext = SAFE_EXT.test(raw) ? raw : ".bin";
   return { id, key: sourceKey(id, ext), ext };
 }
 
