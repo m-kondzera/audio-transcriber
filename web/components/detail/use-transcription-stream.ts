@@ -92,6 +92,15 @@ export function useTranscriptionStream({
   const statusRef = useRef(status);
   statusRef.current = status;
 
+  // segmentsRef mirrors `segments` so saveSegment always composes on the
+  // latest array — two quick edits through the state value alone would have
+  // the second built from a stale closure, dropping the first (C-8).
+  const segmentsRef = useRef(segments);
+  segmentsRef.current = segments;
+  // Serializes segment PATCHes: without it two in-flight requests can land
+  // out of order and the DB keeps the older payload.
+  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+
   // Kick off / resume streaming while not yet terminal. We intentionally
   // exclude `status` from the dep array so mid-stream status updates from
   // our own events don't abort and restart the fetch. `streamNonce` is the
@@ -228,16 +237,27 @@ export function useTranscriptionStream({
 
   const saveSegment = useCallback(
     async (index: number, nextText: string) => {
-      const next = segments.map((s, i) => (i === index ? { ...s, text: nextText } : s));
+      const next = segmentsRef.current.map((s, i) =>
+        i === index ? { ...s, text: nextText } : s,
+      );
+      segmentsRef.current = next; // immediate: a same-tick second edit must see this one
       setSegments(next);
-      const flatText = next.map((s) => s.text).join(" ");
-      await fetch(`/api/transcriptions/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ segments: next, text: flatText }),
-      });
+      // Mirror pipeline.run_job: " ".join of non-empty segment texts.
+      const flatText = next
+        .map((s) => s.text)
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      const send = () =>
+        fetch(`/api/transcriptions/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ segments: next, text: flatText }),
+        });
+      saveChainRef.current = saveChainRef.current.then(send, send);
+      await saveChainRef.current;
     },
-    [id, segments],
+    [id],
   );
 
   const toggleAction = useCallback(
