@@ -18,11 +18,8 @@ import json
 import logging
 import os
 import secrets
-import tempfile
 import time
-import traceback
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
@@ -30,7 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import audio, asr, settings, storage, youtube
+from . import asr, settings, storage
 from . import db as db_mod
 from . import events as events_mod
 from . import insights as insights_mod
@@ -41,7 +38,6 @@ from . import translators as translators_mod
 from . import work_queue as queue_mod
 from .asr import Segment
 from .llm import health_check as _llm_health
-from .pipeline import _upload_with_retries
 
 log = logging.getLogger(__name__)
 
@@ -290,38 +286,6 @@ async def transcribe_watch(id: str) -> StreamingResponse:
             events_mod.bus.unsubscribe(id, q)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
-
-
-class AudioRestoreBody(BaseModel):
-    transcript_id: str
-    youtube_url: str
-
-
-@app.post("/audio/restore")
-def audio_restore(body: AudioRestoreBody) -> JSONResponse:
-    """Re-download a YouTube source, normalize it, and upload the WAV to R2.
-
-    Used to recover transcripts whose pipeline completed with segments but
-    whose WAV upload silently failed (the now-obsolete non-fatal upload
-    path). Skips transcription/insights — those are already persisted.
-    """
-    tmp = tempfile.TemporaryDirectory(prefix=f"audiotx_restore_{body.transcript_id}_")
-    try:
-        tmp_dir = Path(tmp.name)
-        source_path, _title, _duration = youtube.download(
-            body.youtube_url, body.transcript_id, tmp_dir
-        )
-        wav_path = tmp_dir / f"{body.transcript_id}.wav"
-        audio.normalize_to_wav(source_path, wav_path)
-        err = _upload_with_retries(wav_path, body.transcript_id)
-        if err is not None:
-            raise err
-        return JSONResponse({"ok": True})
-    except Exception as exc:  # noqa: BLE001
-        traceback.print_exc()
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    finally:
-        tmp.cleanup()
 
 
 class InsightBody(BaseModel):
