@@ -1,66 +1,44 @@
-"""Cloudflare R2 (S3-compatible) helpers for the transcription pipeline.
+"""Local filesystem storage for the transcription pipeline.
 
-Objects live at:
+Objects live under ``settings.STORAGE_DIR``:
   - ``source/<id>.<ext>``  original upload (any format ffmpeg can decode)
   - ``audio/<id>.wav``     normalized mono 16 kHz WAV, used for playback
 
-The pipeline runs entirely off the local filesystem: we download source to a
-temp file, normalize + transcribe from disk, then upload the WAV back to R2.
+The web app shares the same STORAGE_DIR volume and serves ``audio/`` files
+directly; both sides must agree on the key layout above.
 """
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
-
-import boto3
-from botocore.client import Config
 
 from . import settings
 
-_client = None
 
-
-def client():
-    global _client
-    if _client is None:
-        account_id = os.getenv("R2_ACCOUNT_ID", "").strip()
-        access_key = os.getenv("R2_ACCESS_KEY_ID", "").strip()
-        secret_key = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
-        if not (account_id and access_key and secret_key):
-            raise RuntimeError(
-                "R2 is not configured: set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY"
-            )
-        _client = boto3.client(
-            "s3",
-            endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
-            aws_access_key_id=access_key,
-            aws_secret_access_key=secret_key,
-            region_name="auto",
-            config=Config(signature_version="s3v4"),
-        )
-    return _client
-
-
-def bucket() -> str:
-    name = os.getenv("R2_BUCKET", "").strip()
-    if not name:
-        raise RuntimeError("R2_BUCKET is not set")
-    return name
+def _resolve(key: str) -> Path:
+    """Map a storage key to an absolute path, refusing keys that escape
+    STORAGE_DIR (keys can originate from client-supplied DB values)."""
+    root = settings.STORAGE_DIR.resolve()
+    path = (root / key).resolve()
+    if path == root or not path.is_relative_to(root):
+        raise ValueError(f"storage key escapes STORAGE_DIR: {key!r}")
+    return path
 
 
 def download_to(key: str, dst: Path) -> Path:
     dst.parent.mkdir(parents=True, exist_ok=True)
-    client().download_file(bucket(), key, str(dst))
+    shutil.copyfile(_resolve(key), dst)
     return dst
 
 
 def upload_file(src: Path, key: str, content_type: str = "application/octet-stream") -> None:
-    client().upload_file(
-        str(src),
-        bucket(),
-        key,
-        ExtraArgs={"ContentType": content_type},
-    )
+    # ``content_type`` is unused on a filesystem; kept for signature compat.
+    dst = _resolve(key)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_suffix(dst.suffix + ".tmp")
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, dst)
 
 
 def audio_key(transcript_id: str) -> str:
@@ -75,8 +53,6 @@ def source_ext_from_key(key: str) -> str:
 
 
 __all__ = [
-    "client",
-    "bucket",
     "download_to",
     "upload_file",
     "audio_key",

@@ -21,8 +21,10 @@ def _bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-# STORAGE_DIR is now an ephemeral scratch directory for per-request tmp files.
-# Canonical audio storage lives in R2; see api/storage.py.
+# STORAGE_DIR is the canonical storage root, shared as a volume with the web
+# app (source/<id>.<ext> uploads, audio/<id>.wav playback WAVs). The tmpdir
+# default keeps bare local dev working; point it at a persistent volume
+# (e.g. /data/scribe) in deployment. See api/storage.py.
 STORAGE_DIR = Path(
     os.getenv("STORAGE_DIR", str(Path(tempfile.gettempdir()) / "audiotx"))
 ).resolve()
