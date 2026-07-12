@@ -251,7 +251,11 @@ slow stage, late SSE subscribe on a finished job, `ru-RU` → guard fires, >10k-
   Russian (proves C-3 fix); translation round-trip; graceful `None` degradation with the
   LLM container stopped.
 
-### Phase 4 — Local Postgres + single-host deployment
+### Phase 4 — Local Postgres + single-host deployment — shipped 2026-07-12
+(Runbook: `docs/self-hosting-deploy.md`. Verified E2E in compose: signup/login →
+upload → NIM transcription → insights + translation → Range playback → export →
+delete; api unreachable from host and 401 without `API_TOKEN`. Neon data
+migration is an operator action in the runbook, not code.)
 - `docker-compose.yml`: `postgres:17` (+volume), `api` (existing Dockerfile), `web`
   (new Dockerfile; set `output: "standalone"` in the empty `next.config.ts`), shared
   `STORAGE_DIR` volume for api+web. No `ollama` container while Phase 3 is deferred.

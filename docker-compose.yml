@@ -1,0 +1,110 @@
+# Self-hosted single-host deployment (self-hosting spec, Phase 4).
+# Copy .env.example to .env and fill it in, then: docker compose up -d --build
+#
+# Topology: only `web` is published (put a TLS reverse proxy in front for
+# anything non-local). Postgres is internal-only. `api` and `web` also join
+# `egress` — api calls the NVIDIA inference APIs and YouTube (yt-dlp).
+# `api` and `web` share the storage volume and run as the same uid (1000)
+# so either side can create/delete objects the other wrote.
+
+name: scribe
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: scribe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: scribe
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scribe -d scribe"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [backend]
+
+  # One-shot: chown the shared storage volume so the unprivileged app users
+  # can write to it (named volumes are created root-owned).
+  storage-init:
+    image: alpine:3
+    command: chown 1000:1000 /data/scribe
+    volumes:
+      - scribe-storage:/data/scribe
+    networks: [backend]
+
+  # One-shot: apply Prisma migrations before web/api start. The `builder`
+  # image stage carries the prisma CLI + schema; the runtime image doesn't.
+  web-migrate:
+    build:
+      context: ./web
+      target: builder
+    command: npx prisma migrate deploy
+    environment:
+      DATABASE_URL: postgresql://scribe:${POSTGRES_PASSWORD}@postgres:5432/scribe
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      DATABASE_URL: postgresql://scribe:${POSTGRES_PASSWORD}@postgres:5432/scribe
+      API_TOKEN: ${API_TOKEN:?set in .env}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:?set in .env}
+      STORAGE_DIR: /data/scribe
+      CORS_ORIGINS: ${AUTH_URL:-http://localhost:3000}
+      # uid 1000 has no passwd entry in the image; yt-dlp et al. need a
+      # writable HOME for caches.
+      HOME: /tmp
+    volumes:
+      - scribe-storage:/data/scribe
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web-migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    networks: [backend, egress]
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://scribe:${POSTGRES_PASSWORD}@postgres:5432/scribe
+      AUTH_SECRET: ${AUTH_SECRET:?set in .env}
+      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: "true"
+      API_BASE_URL: http://api:8000
+      API_TOKEN: ${API_TOKEN}
+      STORAGE_DIR: /data/scribe
+    volumes:
+      - scribe-storage:/data/scribe
+    depends_on:
+      postgres:
+        condition: service_healthy
+      web-migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    networks: [backend, egress]
+
+volumes:
+  pgdata:
+  scribe-storage:
+
+networks:
+  backend:
+    internal: true
+  egress:
