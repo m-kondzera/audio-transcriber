@@ -54,6 +54,7 @@ export function DetailShell({
     folderId: string | null;
     sourceType: string;
     sourceUrl: string | null;
+    audioPath: string;
   };
   initial: Parameters<typeof useTranscriptionStream>[0]["initial"];
   translations: Translation[];
@@ -91,6 +92,8 @@ export function DetailShell({
         speed={speed}
         waveRef={state.waveRef}
         src={`/api/transcriptions/${transcript.id}/audio`}
+        hasAudio={!!transcript.audioPath}
+        jobTerminal={stream.status === "done" || stream.status === "failed"}
         folderId={transcript.folderId}
         onTogglePlay={() => {
           const ref = state.waveRef.current;

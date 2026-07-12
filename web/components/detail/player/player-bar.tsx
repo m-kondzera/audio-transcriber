@@ -6,6 +6,7 @@ import type { MutableRefObject } from "react";
 import { useState } from "react";
 import { Dot } from "./dot";
 import { Waveform } from "./waveform";
+import { WaveformSkeleton } from "./waveform-skeleton";
 import { TransportButton } from "./transport-button";
 import { SpeedControl } from "./speed-control";
 import { OverflowMenu } from "./overflow-menu";
@@ -27,6 +28,8 @@ export function PlayerBar({
   speed,
   waveRef,
   src,
+  hasAudio,
+  jobTerminal,
   folderId,
   onBack,
   onTogglePlay,
@@ -50,6 +53,12 @@ export function PlayerBar({
   speed: number;
   waveRef: MutableRefObject<Ctl | null>;
   src: string;
+  // audioPath is stamped only after the pipeline persists the playback file
+  // (C-6), so while a watched job is still running the audio route is a
+  // guaranteed 404. Gate the waveform until audio can exist — otherwise the
+  // one-shot load error would stick as a false "audio unavailable" banner.
+  hasAudio: boolean;
+  jobTerminal: boolean;
   folderId: string | null;
   onBack?: () => void;
   onTogglePlay: () => void;
@@ -64,7 +73,8 @@ export function PlayerBar({
 }) {
   const remaining = Math.max(0, durationSec - currentTime);
   const [audioMissing, setAudioMissing] = useState(false);
-  const playbackDisabled = audioMissing;
+  const waveEnabled = hasAudio || jobTerminal;
+  const playbackDisabled = audioMissing || !waveEnabled;
 
   return (
     <div
@@ -178,6 +188,8 @@ export function PlayerBar({
         <div className="flex-1 min-w-0">
           {audioMissing ? (
             <AudioUnavailablePanel />
+          ) : !waveEnabled ? (
+            <WaveformSkeleton />
           ) : (
             <Waveform
               src={src}

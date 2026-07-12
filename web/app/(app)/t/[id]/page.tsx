@@ -50,6 +50,7 @@ export default async function TranscriptPage({ params }: Params) {
         folderId: t.folderId,
         sourceType: t.sourceType,
         sourceUrl: t.sourceUrl,
+        audioPath: t.audioPath,
       }}
       initial={initial}
       translations={t.translations}
