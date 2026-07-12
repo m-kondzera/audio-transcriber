@@ -88,6 +88,18 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  // S-3: folderId is client-supplied — verify the folder belongs to the user
+  // before writing it.
+  if (body.folderId) {
+    const folder = await prisma.folder.findFirst({
+      where: { id: body.folderId, userId: user.id },
+      select: { id: true },
+    });
+    if (!folder) {
+      return NextResponse.json({ error: "folder not found" }, { status: 404 });
+    }
+  }
+
   const title =
     body.title?.trim() ||
     body.sourceName?.replace(/\.[^.]+$/, "") ||

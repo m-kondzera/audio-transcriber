@@ -43,7 +43,19 @@ export async function PATCH(req: Request, ctx: Params): Promise<Response> {
   const body = (await req.json()) as PatchBody;
   const data: Record<string, unknown> = {};
   if (typeof body.title === "string") data.title = body.title.trim() || "Untitled";
-  if (body.folderId !== undefined) data.folderId = body.folderId;
+  if (body.folderId !== undefined) {
+    // S-3: verify the target folder belongs to the user (null = clear folder).
+    if (body.folderId !== null) {
+      const folder = await prisma.folder.findFirst({
+        where: { id: body.folderId, userId: user.id },
+        select: { id: true },
+      });
+      if (!folder) {
+        return NextResponse.json({ error: "folder not found" }, { status: 404 });
+      }
+    }
+    data.folderId = body.folderId;
+  }
   if (body.segments !== undefined) data.segments = JSON.stringify(body.segments);
   if (typeof body.text === "string") data.text = body.text;
   if (body.actionsState !== undefined) {
