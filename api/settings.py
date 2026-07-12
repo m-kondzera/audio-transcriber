@@ -55,7 +55,6 @@ DEFAULT_ASR_MODEL = os.getenv("DEFAULT_ASR_MODEL", "parakeet-1.1b-rnnt-multiling
 # segment with chunk-aligned timestamps. 60s gives ~1 click-to-seek point per
 # minute of audio, which is plenty for a transcript UI.
 CHUNK_MAX_SECONDS = int(os.getenv("CHUNK_MAX_SECONDS", "60"))
-CHUNK_OVERLAP_SECONDS = int(os.getenv("CHUNK_OVERLAP_SECONDS", "0"))
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1").strip()
 # Default to a frontier-class NIM model so long_summary can stretch to a real

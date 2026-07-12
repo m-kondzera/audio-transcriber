@@ -4,28 +4,18 @@ from api import translators as T
 from api.translators.base import TranslateItem
 
 
-def test_catalog_includes_llm_and_riva():
+def test_catalog_includes_llm():
     ids = {b.id for b in T.catalog()}
     assert "llm" in ids
-    assert "riva" in ids
 
 
 def test_get_roundtrip():
     assert T.get("llm").id == "llm"
-    assert T.get("riva").id == "riva"
 
 
-def test_list_providers_hides_riva_by_default(monkeypatch):
-    monkeypatch.delenv("RIVA_NMT_ENABLED", raising=False)
+def test_list_providers_exposes_llm():
     ids = {p["id"] for p in T.list_providers()}
     assert "llm" in ids
-    assert "riva" not in ids
-
-
-def test_list_providers_shows_riva_when_enabled(monkeypatch):
-    monkeypatch.setenv("RIVA_NMT_ENABLED", "1")
-    ids = {p["id"] for p in T.list_providers()}
-    assert "riva" in ids
 
 
 def test_register_fake_backend():

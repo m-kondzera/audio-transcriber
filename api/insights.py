@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 from . import settings
 from .asr import Segment
 from .lang import normalize_lang
-from .llm import get_client
+from .llm import get_client, strip_code_fence
 
 log = logging.getLogger(__name__)
 
@@ -64,14 +64,7 @@ def _chat(
 
 
 def _parse_json(raw: str) -> Any:
-    # Strip fenced code blocks defensively.
-    s = raw.strip()
-    if s.startswith("```"):
-        s = s.strip("`")
-        # after strip, leading "json\n" may remain
-        if s.lower().startswith("json"):
-            s = s[4:].lstrip(":").lstrip("\n")
-    return json.loads(s)
+    return json.loads(strip_code_fence(raw, "json"))
 
 
 def summarize(text: str) -> SummaryResult | None:
@@ -280,15 +273,7 @@ def big_summary(segments: list[Segment]) -> BigSummary | None:
 
 
 def _clean_markdown(raw: str) -> str:
-    text = raw.strip()
-    if text.startswith("```"):
-        text = text.strip("`").lstrip()
-        # Drop leading "markdown" / "md" language tag if present.
-        for tag in ("markdown", "md"):
-            if text.lower().startswith(tag):
-                text = text[len(tag):].lstrip(":").lstrip("\n")
-                break
-    return text.strip()
+    return strip_code_fence(raw, "markdown", "md")
 
 
 _LANG_NAMES = {

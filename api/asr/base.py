@@ -104,27 +104,20 @@ def detokenize(words: list[Word]) -> str:
 
     NVIDIA Parakeet returns punctuation tokens (",", ".", "?") as separate
     WordInfo entries. Naively space-joining them produces "hello , world .".
-    This function applies the space-join and then two regex passes to
-    collapse the whitespace that surrounds attach-to-neighbor punctuation.
+    This function space-joins and delegates the punctuation cleanup to
+    detokenize_text().
 
     Whisper-path tokens (already-punctuated like "world.") contain no
     whitespace before their punctuation, so they pass through unchanged.
     """
     if not words:
         return ""
-    text = " ".join(w.word for w in words)
-    text = _TRAILING_PUNCT_RE.sub(r"\1", text)
-    text = _LEADING_PUNCT_RE.sub(r"\1", text)
-    return text.strip()
+    return detokenize_text(" ".join(w.word for w in words)).strip()
 
 
 def detokenize_text(text: str) -> str:
-    """Clean already-assembled text (e.g. a concatenation of alt.transcript chunks).
-
-    Parallel to detokenize() but operates on a pre-assembled string instead of
-    a Word list. Same two regex passes, same order, so a future third rule added
-    to detokenize() should also be added here — or both should delegate to a
-    shared private helper if this grows.
+    """Collapse the whitespace that surrounds attach-to-neighbor punctuation
+    in already-assembled text (e.g. a concatenation of alt.transcript chunks).
     """
     text = _TRAILING_PUNCT_RE.sub(r"\1", text)
     text = _LEADING_PUNCT_RE.sub(r"\1", text)

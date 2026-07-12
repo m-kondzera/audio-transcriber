@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from . import llm as _llm, riva as _riva
+from . import llm as _llm
 from .base import BackendError, TranslateItem, TranslationBackend
 
 _REGISTRY: dict[str, TranslationBackend] = {}
@@ -22,23 +22,18 @@ def catalog() -> list[TranslationBackend]:
 
 
 def list_providers() -> list[dict]:
-    import os
-    out: list[dict] = []
-    for b in _REGISTRY.values():
-        # Riva NMT hidden unless explicitly enabled.
-        if b.id == "riva" and os.getenv("RIVA_NMT_ENABLED") != "1":
-            continue
-        out.append({
+    return [
+        {
             "id": b.id,
             "label": b.label,
             "supported_pairs": [{"from": s, "to": t} for (s, t) in b.supported_pairs],
-        })
-    return out
+        }
+        for b in _REGISTRY.values()
+    ]
 
 
 # Register built-in backends on import.
 register(_llm.LLMBackend())
-register(_riva.RivaNMTBackend())
 
 __all__ = [
     "BackendError",

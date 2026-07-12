@@ -5,7 +5,7 @@ import json
 from pydantic import BaseModel, ValidationError
 
 from .. import settings
-from ..llm import get_client
+from ..llm import get_client, strip_code_fence
 from .base import BackendError, TranslateItem
 
 
@@ -124,9 +124,4 @@ class LLMBackend:
 
 
 def _parse_json(raw: str):
-    s = raw.strip()
-    if s.startswith("```"):
-        s = s.strip("`")
-        if s.lower().startswith("json"):
-            s = s[4:].lstrip(":").lstrip("\n")
-    return json.loads(s)
+    return json.loads(strip_code_fence(raw, "json"))

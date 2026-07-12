@@ -1,5 +1,5 @@
 """Audio utilities: resolve ffmpeg, normalize any input to Riva-ready WAV,
-probe duration, and chunk long files into overlapping pieces for chunked
+probe duration, and chunk long files into consecutive pieces for chunked
 transcription.
 """
 from __future__ import annotations
@@ -155,7 +155,6 @@ def _read_with_retry(path: Path, attempts: int = 6, delay: float = 0.15) -> byte
 def chunk_wav_to_bytes(
     src: str | Path,
     max_sec: int | None = None,
-    overlap_sec: int | None = None,
 ) -> Iterator[tuple[bytes, float]]:
     """Split a WAV into consecutive chunks, yielding ``(wav_bytes, offset_sec)``.
 
@@ -171,8 +170,7 @@ def chunk_wav_to_bytes(
     src = Path(src)
     ffmpeg = resolve_ffmpeg()
     max_sec = max_sec or settings.CHUNK_MAX_SECONDS
-    overlap_sec = overlap_sec if overlap_sec is not None else settings.CHUNK_OVERLAP_SECONDS
-    stride = max(1, max_sec - overlap_sec)
+    stride = max(1, max_sec)
 
     total = probe_duration(src)
     MIN_TAIL = 0.5

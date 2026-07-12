@@ -21,6 +21,22 @@ def get_client() -> OpenAI:
     return OpenAI(api_key=settings.NVIDIA_API_KEY, base_url=settings.LLM_BASE_URL)
 
 
+def strip_code_fence(raw: str, *tags: str) -> str:
+    """Strip the Markdown code fence some models wrap around output despite
+    instructions. ``tags`` are language labels to drop after the fence
+    (e.g. ``"json"``, ``"markdown"``). Shared by every LLM-output consumer —
+    this used to be copy-pasted three times.
+    """
+    s = raw.strip()
+    if s.startswith("```"):
+        s = s.strip("`").lstrip()
+        for tag in tags:
+            if s.lower().startswith(tag):
+                s = s[len(tag):].lstrip(":").lstrip("\n")
+                break
+    return s.strip()
+
+
 _HEALTH_CACHE_TTL_SEC = 60.0
 _HEALTH_TIMEOUT_SEC = 5.0
 _health_cache: tuple[float, bool] | None = None  # (monotonic ts, result)
