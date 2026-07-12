@@ -97,6 +97,7 @@ function FolderListMenu({
 }) {
   const router = useRouter();
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     fetch("/api/folders")
@@ -106,17 +107,30 @@ function FolderListMenu({
   }, []);
 
   const move = async (folderId: string | null) => {
-    await fetch(`/api/transcriptions/${transcriptId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ folderId }),
-    });
+    // A failed PATCH used to be swallowed — the menu closed, the page
+    // refreshed, and the move silently reverted. Keep the menu open and say so.
+    try {
+      const res = await fetch(`/api/transcriptions/${transcriptId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderId }),
+      });
+      if (!res.ok) throw new Error(`move failed (${res.status})`);
+    } catch {
+      setFailed(true);
+      return;
+    }
     close();
     router.refresh();
   };
 
   return (
     <div className="w-56 overflow-hidden">
+      {failed ? (
+        <div className="px-3 py-2 text-xs" style={{ color: "var(--danger)" }}>
+          Move failed — try again
+        </div>
+      ) : null}
       <button
         onClick={() => move(null)}
         className={

@@ -1,12 +1,13 @@
 "use client";
 
+import { memo } from "react";
 import { Check, Copy, Play, X } from "lucide-react";
 import { formatDuration } from "@/lib/format";
 import { renderWithMatches } from "./segment-helpers";
 import { useCopyFeedback } from "../use-copy-feedback";
 import type { TranscriptView } from "./types";
 
-export function TranscriptSegment({
+function TranscriptSegmentImpl({
   index,
   original,
   translated,
@@ -149,3 +150,27 @@ export function TranscriptSegment({
     </div>
   );
 }
+
+type SegmentProps = Parameters<typeof TranscriptSegmentImpl>[0];
+
+// Memoized: playback ticks re-render the whole list from the parent, but a
+// tick only changes `isActive` on the two boundary rows. `matches` is a
+// fresh array each render, so compare it by content, not identity.
+export const TranscriptSegment = memo(TranscriptSegmentImpl, (prev: SegmentProps, next: SegmentProps) => {
+  return (
+    prev.index === next.index &&
+    prev.original === next.original &&
+    prev.translated === next.translated &&
+    prev.translatedFailed === next.translatedFailed &&
+    prev.speaker === next.speaker &&
+    prev.start === next.start &&
+    prev.view === next.view &&
+    prev.onSeek === next.onSeek &&
+    prev.isActive === next.isActive &&
+    prev.matches.length === next.matches.length &&
+    prev.matches.every((m, i) => {
+      const n = next.matches[i];
+      return m.start === n.start && m.length === n.length && m.isActiveMatch === n.isActiveMatch;
+    })
+  );
+});

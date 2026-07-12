@@ -25,9 +25,11 @@ export function TldrCard({
   );
   // Brief = roughly the first ## section: keep paragraphs until we hit the
   // second ## heading. Falls back to a flat 4-paragraph cap when the source
-  // isn't structured as markdown.
-  const briefText = useMemo(() => {
-    if (!hasLong) return short;
+  // isn't structured as markdown. `truncated` tracks whether anything was
+  // actually dropped — comparing joined length against the raw string lies
+  // when split(/\n\n+/) collapsed blank-line runs.
+  const brief = useMemo(() => {
+    if (!hasLong) return { text: short, truncated: false };
     const out: string[] = [];
     let h2s = 0;
     for (const p of paragraphs) {
@@ -39,11 +41,12 @@ export function TldrCard({
       out.push(p);
       if (out.length >= 6) break;
     }
-    return out.join("\n\n");
+    return { text: out.join("\n\n"), truncated: out.length < paragraphs.length };
   }, [hasLong, short, paragraphs]);
+  const briefText = brief.text;
   const fullText = hasLong ? (long as string) : short;
   const text = mode === "tldr" ? short : mode === "brief" ? briefText : fullText;
-  const isClamped = mode === "brief" && hasLong && briefText.length < (long as string).length;
+  const isClamped = mode === "brief" && hasLong && brief.truncated;
   const renderMarkdown = hasLong && (mode === "brief" || mode === "full");
   const wordCount = text.trim().split(/\s+/).length;
 
