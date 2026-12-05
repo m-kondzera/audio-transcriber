@@ -141,7 +141,7 @@ function Settings({ tweaks, setTweaks }) {
           {/* Account */}
           <Section title="Account">
             <Row label="Email">
-              <span className="text-[13px] font-mono" style={{ color: "var(--muted)" }}>maxim.kondzera@gmail.com</span>
+              <span className="text-[13px] font-mono" style={{ color: "var(--muted)" }}>jane.doe@example.com</span>
             </Row>
             <Row label="Plan">
               <div className="flex items-center gap-2">

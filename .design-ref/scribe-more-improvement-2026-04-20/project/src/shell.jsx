@@ -99,10 +99,10 @@ function Sidebar({ view, setView, openFolder, openNew, theme, setTheme }) {  ret
         <div
           className="h-7 w-7 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0"
           style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
-        >MK</div>
+        >JD</div>
         <div className="flex-1 min-w-0">
-          <div className="text-[12px] font-semibold truncate" style={{ color: "var(--fg)" }}>Maxim Kondzera</div>
-          <div className="text-[10px] truncate font-mono" style={{ color: "var(--muted)" }}>maxim.kondzera@g…</div>
+          <div className="text-[12px] font-semibold truncate" style={{ color: "var(--fg)" }}>Jane Doe</div>
+          <div className="text-[10px] truncate font-mono" style={{ color: "var(--muted)" }}>jane.doe@exam…</div>
         </div>
         <button
           className="h-6 w-6 flex items-center justify-center rounded hover:bg-[var(--surface-2)]"

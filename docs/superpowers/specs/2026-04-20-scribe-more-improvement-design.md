@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-20
 **Source:** `scribe more improvement-handoff.zip` (Claude Design handoff), a full visual rework of Library / New-modal / Detail / Summary / Transcript / Export / Settings.
-**Author:** brainstorming session with Maxim Kondzera.
+**Author:** brainstorming session with the project owner.
 **Status:** approved end-to-end in brainstorming; pending written-spec sign-off before plan.
 
 ## 1. Context & goals
