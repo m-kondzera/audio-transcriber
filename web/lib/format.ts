@@ -53,3 +53,22 @@ export function relativeTime(iso: string | Date): string {
 export function formatNumber(n: number): string {
   return new Intl.NumberFormat("en-US").format(n);
 }
+
+// Pipeline stage ids (api/pipeline.py) -> what to show next to a progress
+// bar. The percentage restarts for every stage, so the label is what tells
+// the user the job is advancing rather than looping.
+const STAGE_LABELS: Record<string, string> = {
+  starting: "Starting",
+  download: "Downloading audio",
+  normalize: "Preparing audio",
+  transcribe: "Transcribing",
+  diarize: "Identifying speakers",
+  insights: "Generating summary",
+  long_summary: "Writing detailed summary",
+  translate_segments: "Translating transcript",
+  translate_insights: "Translating summary",
+};
+
+export function stageLabel(stage: string | null | undefined): string {
+  return STAGE_LABELS[stage ?? "starting"] ?? "Processing";
+}

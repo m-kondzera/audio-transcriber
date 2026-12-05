@@ -231,6 +231,9 @@ async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
     free while the LLM is roundtripping.
     """
     chapters_result = None
+    # Named stage for the progress label; otherwise the UI keeps showing the
+    # finished ASR stage through the chapters/summary calls.
+    yield {"type": "progress", "stage": "insights", "pct": 0}
     try:
         yield {"type": "insight", "kind": "chapters", "status": "start"}
         c = await asyncio.to_thread(insights_mod.chapters, result.segments)

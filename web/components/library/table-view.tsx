@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
 import { MiniWaveform, seedFromId } from "./mini-waveform";
 import type { LibraryTranscript } from "./transcript-card";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, stageLabel } from "@/lib/format";
 import { relativeTime } from "@/lib/format";
 
 export function TableView({
@@ -33,7 +33,7 @@ export function TableView({
       <div
         className="grid items-center gap-6 px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em]"
         style={{
-          gridTemplateColumns: "1fr 80px 80px 80px 140px 100px 40px",
+          gridTemplateColumns: "1fr 150px 80px 80px 140px 100px 40px",
           color: "var(--muted)",
           borderBottom: "1px solid var(--border)",
         }}
@@ -63,7 +63,7 @@ export function TableView({
             onClick={handleRowClick}
             className="w-full grid items-center gap-6 px-5 py-3 text-[13px] transition-colors hover:bg-[var(--surface-2)] group cursor-pointer"
             style={{
-              gridTemplateColumns: "1fr 80px 80px 80px 140px 100px 40px",
+              gridTemplateColumns: "1fr 150px 80px 80px 140px 100px 40px",
               borderBottom: isLast ? "none" : "1px solid var(--border)",
               color: "var(--fg)",
             }}
@@ -92,6 +92,7 @@ export function TableView({
             </div>
             <div className="min-w-0">
               {r.status === "processing" ? (
+                <div className="flex flex-col gap-0.5" title={stageLabel(r.stage)}>
                 <div className="flex items-center gap-1.5">
                   <div
                     className="h-0.5 flex-1 overflow-hidden rounded-full"
@@ -110,6 +111,13 @@ export function TableView({
                     style={{ color: "var(--muted)" }}
                   >
                     {Math.round(r.progress ?? 0)}%
+                  </span>
+                </div>
+                  <span
+                    className="truncate font-mono text-[9px]"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    {stageLabel(r.stage)}…
                   </span>
                 </div>
               ) : (

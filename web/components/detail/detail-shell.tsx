@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { Translation } from "@prisma/client";
 import { getModel } from "@/lib/asr-catalog";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, stageLabel } from "@/lib/format";
 import { useTranslation } from "@/lib/translation";
 import { useTranscriptionStream } from "./use-transcription-stream";
 import { useDetailState } from "./use-detail-state";
@@ -141,7 +141,7 @@ export function DetailShell({
         </div>
       ) : null}
 
-      {(stream.status === "processing" || stream.status === "pending") && !isReady ? (
+      {stream.status === "processing" || stream.status === "pending" ? (
         <ProgressPanel stage={stream.stage} progress={stream.progress} />
       ) : null}
 
@@ -223,8 +223,9 @@ function ProgressPanel({ stage, progress }: { stage: string | null; progress: nu
   return (
     <div className="mx-6 mt-6 rounded-xl border border-border bg-surface p-5">
       <div className="flex items-center justify-between text-sm">
-        <span className="font-medium capitalize">{stage ?? "starting"}…</span>
-        <span className="font-mono text-muted">{progress}%</span>
+        <span className="font-medium">{stageLabel(stage)}…</span>
+        {/* Stages that are a single LLM call report no real percentage. */}
+        {progress > 0 ? <span className="font-mono text-muted">{progress}%</span> : null}
       </div>
       <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-background">
         <div className="h-full bg-accent transition-all duration-300" style={{ width: `${progress}%` }} />

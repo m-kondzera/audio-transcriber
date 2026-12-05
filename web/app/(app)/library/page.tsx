@@ -24,7 +24,7 @@ export default async function LibraryPage({
       orderBy: { createdAt: "desc" },
       take: 200,
       select: {
-        id: true, title: true, text: true, status: true, progress: true,
+        id: true, title: true, text: true, status: true, progress: true, stage: true,
         language: true, durationSec: true, folderId: true, createdAt: true,
       },
     }),

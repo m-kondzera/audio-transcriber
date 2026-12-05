@@ -6,7 +6,7 @@ import { Play } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "./status-badge";
 import { MiniWaveform, seedFromId } from "./mini-waveform";
-import { formatDuration, formatNumber } from "@/lib/format";
+import { formatDuration, formatNumber, stageLabel } from "@/lib/format";
 
 export type LibraryTranscript = {
   id: string;
@@ -14,6 +14,7 @@ export type LibraryTranscript = {
   text?: string | null;
   status: string;
   progress?: number;
+  stage?: string | null;
   language: string | null;
   durationSec: number | null;
   folderId: string | null;
@@ -115,6 +116,15 @@ export function TranscriptCard({
                 background: "var(--accent)",
               }}
             />
+          </div>
+        ) : null}
+        {item.status === "processing" ? (
+          <div
+            className="flex justify-between font-mono text-[10px]"
+            style={{ color: "var(--muted)" }}
+          >
+            <span className="truncate">{stageLabel(item.stage)}…</span>
+            <span className="tabular-nums">{Math.round(item.progress ?? 0)}%</span>
           </div>
         ) : null}
         <div
