@@ -18,7 +18,7 @@ export default async function SettingsPage() {
           Preferences
         </div>
         <h1
-          className="font-serif text-[34px] leading-tight tracking-tight mt-1"
+          className="text-[26px] font-semibold leading-tight tracking-tight mt-1"
           style={{ color: "var(--fg)" }}
         >
           Settings

@@ -8,7 +8,6 @@ network access (self-hosting spec, Phase 4). Loaded via `next/font/local` in
 | --- | --- | --- |
 | `geist-latin-var.woff2` | Geist | normal, variable 100–900 |
 | `geist-mono-latin-var.woff2` | Geist Mono | normal, variable 100–900 |
-| `instrument-serif-latin.woff2` | Instrument Serif | normal 400 |
 | `instrument-serif-latin-italic.woff2` | Instrument Serif | italic 400 |
 
 All three families are licensed under the SIL Open Font License 1.1

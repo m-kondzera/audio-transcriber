@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mic } from "lucide-react";
+import { ScribeMark } from "@/components/shell/scribe-mark";
 
 export default function MarketingLayout({
   children,
@@ -8,24 +8,22 @@ export default function MarketingLayout({
 }) {
   return (
     <div className="flex min-h-screen flex-1 flex-col">
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/60 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-teal-500 text-white shadow-lg shadow-accent/20">
-              <Mic className="h-4 w-4" />
-            </div>
-            <span className="text-lg font-bold tracking-tight">Scribe</span>
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <ScribeMark size={26} />
+            <span className="text-[17px] font-semibold tracking-tight">Scribe</span>
           </Link>
-          <nav className="flex items-center gap-2 text-sm">
+          <nav className="flex items-center gap-1.5 text-[13px]">
             <Link
               href="/login"
-              className="rounded-lg px-3 py-2 font-medium text-foreground/70 transition-colors hover:text-foreground"
+              className="rounded-lg px-3 py-2 font-medium text-muted transition-colors hover:text-fg"
             >
               Log in
             </Link>
             <Link
               href="/signup"
-              className="rounded-lg bg-gradient-to-r from-accent to-emerald-500 px-4 py-2 font-semibold text-white shadow-md transition-all hover:scale-[1.02] hover:shadow-lg hover:shadow-accent/25 active:scale-[0.98]"
+              className="rounded-lg bg-accent px-3.5 py-2 font-semibold text-accent-fg transition-colors hover:bg-accent-strong"
             >
               Sign up
             </Link>
@@ -33,7 +31,12 @@ export default function MarketingLayout({
         </div>
       </header>
       <main className="flex flex-1 flex-col">{children}</main>
+      <footer className="border-t border-border/60">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 text-[12.5px] text-muted">
+          <span>Scribe — audio transcription</span>
+          <span className="font-mono text-[11px]">Parakeet · Whisper Large v3</span>
+        </div>
+      </footer>
     </div>
   );
 }
-

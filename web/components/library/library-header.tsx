@@ -10,7 +10,7 @@ export function LibraryHeader({
   return (
     <header className="flex items-baseline gap-3 px-8 pt-7 pb-5">
       <h1
-        className="font-serif text-[34px] leading-none tracking-tight"
+        className="text-[26px] font-semibold leading-none tracking-tight"
         style={{ color: "var(--fg)" }}
       >
         {folderName ?? "Library"}

@@ -68,7 +68,7 @@ export function ChaptersTab({
           >
             <List size={20} />
           </div>
-          <div className="font-serif text-[22px]" style={{ color: "var(--fg)" }}>
+          <div className="text-[18px] font-semibold tracking-tight" style={{ color: "var(--fg)" }}>
             No chapters yet
           </div>
           <div className="mt-1 text-[13px]" style={{ color: "var(--muted)" }}>

@@ -59,7 +59,7 @@ export function DangerZone() {
         <div className="p-5">
           <div
             id="danger-title"
-            className="font-serif text-[22px] leading-tight mb-1"
+            className="text-[18px] font-semibold tracking-tight leading-tight mb-1"
             style={{ color: "var(--fg)" }}
           >
             Delete all transcripts?

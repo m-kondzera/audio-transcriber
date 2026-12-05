@@ -107,7 +107,7 @@ export function NewModal({
           <div>
             <div
               id="new-modal-title"
-              className="font-serif text-[22px] leading-tight"
+              className="text-[18px] font-semibold tracking-tight leading-tight"
               style={{ color: "var(--fg)" }}
             >
               New transcription

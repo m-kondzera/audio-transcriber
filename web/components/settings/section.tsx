@@ -11,7 +11,7 @@ export function Section({
   return (
     <section>
       <div className="mb-4">
-        <h2 className="font-serif text-[22px] leading-tight" style={{ color: "var(--fg)" }}>
+        <h2 className="text-[18px] font-semibold tracking-tight leading-tight" style={{ color: "var(--fg)" }}>
           {title}
         </h2>
         {subtitle ? (

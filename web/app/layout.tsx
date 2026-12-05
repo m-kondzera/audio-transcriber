@@ -17,13 +17,6 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
-const instrumentSerif = localFont({
-  src: "../fonts/instrument-serif-latin.woff2",
-  variable: "--font-instrument-serif",
-  weight: "400",
-  style: "normal",
-});
-
 const instrumentSerifItalic = localFont({
   src: "../fonts/instrument-serif-latin-italic.woff2",
   variable: "--font-instrument-serif-italic",
@@ -33,7 +26,8 @@ const instrumentSerifItalic = localFont({
 
 export const metadata: Metadata = {
   title: "Scribe — Audio Transcription",
-  description: "Transcribe, translate, and edit audio locally with Whisper.",
+  description:
+    "Transcribe audio files and YouTube links with timestamps and speaker labels, then get a summary, chapters, and highlights.",
 };
 
 export default function RootLayout({
@@ -42,7 +36,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} ${instrumentSerifItalic.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerifItalic.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

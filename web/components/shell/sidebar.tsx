@@ -86,7 +86,7 @@ export function Sidebar({
         className="flex items-center gap-2.5 px-5 py-5 transition-opacity hover:opacity-80"
       >
         <ScribeMark size={26} />
-        <span className="font-serif text-[22px] tracking-tight" style={{ color: "var(--fg)" }}>
+        <span className="text-[17px] font-semibold tracking-tight" style={{ color: "var(--fg)" }}>
           Scribe
         </span>
       </Link>
