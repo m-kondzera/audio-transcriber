@@ -18,7 +18,11 @@ from . import settings
 def get_client() -> OpenAI:
     if not settings.NVIDIA_API_KEY:
         raise RuntimeError("NVIDIA_API_KEY is not set")
-    return OpenAI(api_key=settings.NVIDIA_API_KEY, base_url=settings.LLM_BASE_URL)
+    return OpenAI(
+        api_key=settings.NVIDIA_API_KEY,
+        base_url=settings.LLM_BASE_URL,
+        timeout=settings.LLM_TIMEOUT_SEC,
+    )
 
 
 def strip_code_fence(raw: str, *tags: str) -> str:

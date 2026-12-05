@@ -44,6 +44,7 @@ def download(
         "quiet": True,
         "no_warnings": True,
         "nopart": True,
+        "socket_timeout": 30,
         "retries": 10,
         "fragment_retries": 10,
         "http_chunk_size": 10 * 1024 * 1024,

@@ -24,17 +24,20 @@ export async function GET(req: Request, ctx: Params): Promise<Response> {
     });
   }
 
-  const upstream = await fetch(`${API_BASE_URL}/transcribe/watch/${id}`, {
-    headers: { Accept: "text/event-stream", ...API_AUTH_HEADERS },
-    signal: req.signal,
-  });
-
+  // Backend down or erroring is transient from the job's point of view (it
+  // resumes when the backend is back) — answer 502 so the client reconnects
+  // instead of showing the job as failed.
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${API_BASE_URL}/transcribe/watch/${id}`, {
+      headers: { Accept: "text/event-stream", ...API_AUTH_HEADERS },
+      signal: req.signal,
+    });
+  } catch {
+    return new Response("backend unreachable", { status: 502 });
+  }
   if (!upstream.ok || !upstream.body) {
-    const err = await upstream.text().catch(() => "backend error");
-    return new Response(
-      `data: ${JSON.stringify({ type: "error", message: err })}\n\n`,
-      { status: 200, headers: { "Content-Type": "text/event-stream" } },
-    );
+    return new Response("backend error", { status: 502 });
   }
 
   return new Response(upstream.body, {

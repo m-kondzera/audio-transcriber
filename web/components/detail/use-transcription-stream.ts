@@ -113,28 +113,44 @@ export function useTranscriptionStream({
     let cancelled = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
+    // The job runs server-side regardless of this connection. A dropped
+    // stream (backend restart, proxy idle timeout, laptop sleep) is not a
+    // failed job, so reconnect until a terminal event arrives — the watch
+    // endpoint replays the current state on every connect.
+    let terminal = false;
+    let reconnected = false;
+
     async function run() {
-      try {
-        const res = await fetch(`/api/transcriptions/${id}/stream`, {
-          signal: controller.signal,
-        });
-        if (cancelled) {
-          res.body?.cancel().catch(() => {});
-          return;
+      let failures = 0;
+      while (!cancelled && !terminal) {
+        try {
+          const res = await fetch(`/api/transcriptions/${id}/stream`, {
+            signal: controller.signal,
+          });
+          if (cancelled) {
+            res.body?.cancel().catch(() => {});
+            return;
+          }
+          if (res.status === 404) {
+            setStatus("failed");
+            setError("not found");
+            return;
+          }
+          if (res.ok && res.body) {
+            reader = res.body.getReader();
+            for await (const event of sseEvents<PipelineEvent>(reader)) {
+              failures = 0;
+              handleEvent(event);
+            }
+            reader = null;
+          }
+        } catch {
+          if (cancelled || controller.signal.aborted) return;
         }
-        if (!res.ok || !res.body) {
-          setStatus("failed");
-          setError(await res.text());
-          return;
-        }
-        reader = res.body.getReader();
-        for await (const event of sseEvents<PipelineEvent>(reader)) {
-          handleEvent(event);
-        }
-      } catch (err) {
-        if (cancelled || controller.signal.aborted) return;
-        setStatus("failed");
-        setError(err instanceof Error ? err.message : "stream error");
+        if (cancelled || terminal) return;
+        reconnected = true;
+        failures++;
+        await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** failures, 15_000)));
       }
     }
 
@@ -173,11 +189,19 @@ export function useTranscriptionStream({
         }
         return;
       } else if (event.type === "done") {
+        terminal = true;
+        // Events emitted while we were disconnected (result, insights) are
+        // gone; only a full load picks them up from the database.
+        if (reconnected) {
+          window.location.reload();
+          return;
+        }
         setStatus("done");
         setProgress(100);
         setStage("done");
         router.refresh();
       } else if (event.type === "error") {
+        terminal = true;
         setStatus("failed");
         setError(event.message);
       }

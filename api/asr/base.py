@@ -7,6 +7,7 @@ live here so both current and future backends can share them.
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -95,7 +96,57 @@ class ASRBackend(Protocol):
     ) -> TranscriptionResult: ...
 
 
-_TRAILING_PUNCT_RE = re.compile(r"\s+([,.!?;:\)\]\}»”’])")
+class ASRAuthError(RuntimeError):
+    """Riva rejected the API key. Not retryable and not a reason to fall back
+    to another model — the same key would be rejected there too."""
+
+
+_TRANSIENT_ATTEMPTS = 3
+
+
+def recognize(service: Any, audio_bytes: bytes, config: Any) -> Any:
+    """``ASRService.offline_recognize`` with a deadline and bounded retries.
+
+    The stock client call has no timeout, and one transient gRPC error on any
+    chunk of a long file used to discard the whole transcript and restart it
+    on the fallback model.
+    """
+    import grpc
+    from riva.client.proto import riva_asr_pb2 as rasr
+
+    from .. import settings
+
+    transient = {
+        grpc.StatusCode.UNAVAILABLE,
+        grpc.StatusCode.DEADLINE_EXCEEDED,
+        grpc.StatusCode.RESOURCE_EXHAUSTED,
+        grpc.StatusCode.INTERNAL,
+        grpc.StatusCode.ABORTED,
+    }
+    request = rasr.RecognizeRequest(config=config, audio=audio_bytes)
+    for attempt in range(_TRANSIENT_ATTEMPTS):
+        try:
+            return service.stub.Recognize(
+                request,
+                metadata=service.auth.get_auth_metadata(),
+                timeout=settings.ASR_TIMEOUT_SEC,
+            )
+        except grpc.RpcError as err:
+            code = err.code()
+            if code in (
+                grpc.StatusCode.PERMISSION_DENIED,
+                grpc.StatusCode.UNAUTHENTICATED,
+            ):
+                raise ASRAuthError(
+                    "NVIDIA rejected the API key for Riva ASR "
+                    "(check NVIDIA_API_KEY)"
+                ) from err
+            if code not in transient or attempt == _TRANSIENT_ATTEMPTS - 1:
+                raise
+            time.sleep(2.0 * 3**attempt)
+
+
+_TRAILING_PUNCT_RE =re.compile(r"\s+([,.!?;:\)\]\}»”’])")
 _LEADING_PUNCT_RE = re.compile(r"([\(\[\{«“‘])\s+")
 
 

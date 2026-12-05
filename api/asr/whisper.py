@@ -20,6 +20,7 @@ from .base import (
     TranscriptionResult,
     Word,
     detokenize_text,
+    recognize,
 )
 
 
@@ -110,7 +111,7 @@ class WhisperBackend:
         if translate:
             config.custom_configuration["task"] = "translate"
 
-        response = self._svc().offline_recognize(audio_bytes, config)
+        response = recognize(self._svc(), audio_bytes, config)
 
         detected: str | None = None
         text_parts: list[str] = []

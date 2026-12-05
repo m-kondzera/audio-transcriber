@@ -100,6 +100,8 @@ async def run_transcribe(
                 yield ev
     except UnsupportedLanguageError as err:
         fb_info = {"reason": "unsupported_language", "detail": str(err)}
+    except asr.ASRAuthError:
+        raise
     except grpc.RpcError as err:
         fb_info = {
             "reason": "grpc_error",

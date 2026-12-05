@@ -61,6 +61,6 @@ def test_traversal_key_rejected(store, tmp_path, key):
 
 
 def test_key_helpers():
-    assert storage.audio_key("abc") == "audio/abc.wav"
+    assert storage.audio_key("abc") == "audio/abc.opus"
     assert storage.source_ext_from_key("source/abc.mp3") == ".mp3"
     assert storage.source_ext_from_key("source/abc") == ".bin"

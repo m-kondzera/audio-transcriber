@@ -319,6 +319,32 @@ def upsert_translation(
         '  "updatedAt"=NOW()'
     )
     with _conn() as conn, conn.cursor() as cur:
+        if segments is None:
+            # Postgres checks NOT NULL on the proposed row before it looks
+            # for a conflict, so the INSERT below fails on a NULL
+            # segmentsJson even when the row exists — the insights-only
+            # follow-up was never persisted. Update the existing row instead;
+            # with no row yet, fall through to the INSERT (and its error).
+            cur.execute(
+                'UPDATE "Translation" SET "sourceLang"=%s, '
+                '  "tldrShort"=COALESCE(%s, "tldrShort"), '
+                '  "tldrLong"=COALESCE(%s, "tldrLong"), '
+                '  "keyPointTitles"=COALESCE(%s::jsonb, "keyPointTitles"), '
+                '  "updatedAt"=NOW() '
+                'WHERE "transcriptId"=%s AND "targetLang"=%s AND provider=%s',
+                (
+                    source_lang,
+                    tldr_short,
+                    tldr_long,
+                    Json(key_point_titles) if key_point_titles is not None else None,
+                    transcript_id,
+                    target_lang,
+                    provider,
+                ),
+            )
+            if cur.rowcount:
+                conn.commit()
+                return
         cur.execute(
             sql,
             (

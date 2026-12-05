@@ -4,12 +4,11 @@ transcription.
 """
 from __future__ import annotations
 
+import io
 import os
 import re
 import shutil
 import subprocess
-import tempfile
-import time
 import wave
 from pathlib import Path
 from typing import Iterator
@@ -161,87 +160,33 @@ def should_chunk(duration_sec: float) -> bool:
     return duration_sec > settings.CHUNK_MAX_SECONDS
 
 
-def _read_with_retry(path: Path, attempts: int = 6, delay: float = 0.15) -> bytes:
-    """Read a file, retrying briefly if Windows holds a transient lock on it.
-
-    Real-time antivirus scans (Defender, etc.) open freshly-created files for
-    inspection, which races with our read. A few short retries almost always
-    win that race without affecting happy-path latency.
-    """
-    last: Exception | None = None
-    for _ in range(attempts):
-        try:
-            return path.read_bytes()
-        except PermissionError as err:
-            last = err
-            time.sleep(delay)
-        except OSError as err:
-            last = err
-            time.sleep(delay)
-    raise last if last else OSError(f"failed to read {path}")
-
-
 def chunk_wav_to_bytes(
     src: str | Path,
     max_sec: int | None = None,
 ) -> Iterator[tuple[bytes, float]]:
-    """Split a WAV into consecutive chunks, yielding ``(wav_bytes, offset_sec)``.
+    """Split a PCM WAV into consecutive chunks, yielding
+    ``(wav_bytes, offset_sec)``.
 
-    Chunks are written to a per-call temp directory (not ``storage/audio/``)
-    to avoid Windows file-lock contention with the Next.js process — which
-    is actively serving the main WAV out of that shared directory — and with
-    real-time antivirus scanners. The temp dir is cleaned up automatically
-    when the iterator is exhausted or the caller closes it.
-
-    ``-ss`` is placed *after* ``-i`` for accurate output seeking; fast input
-    seeking can silently produce empty files near the tail.
+    Slices frames in-process. This used to spawn one ffmpeg per chunk, each
+    re-decoding the file from the start, and a failed spawn silently ended
+    the loop — truncating the transcript without an error.
     """
-    src = Path(src)
-    ffmpeg = resolve_ffmpeg()
-    max_sec = max_sec or settings.CHUNK_MAX_SECONDS
-    stride = max(1, max_sec)
-
-    total = probe_duration(src)
+    max_sec = max(1, max_sec or settings.CHUNK_MAX_SECONDS)
     MIN_TAIL = 0.5
 
-    with tempfile.TemporaryDirectory(prefix="audiotx_") as td:
-        tdir = Path(td)
-        offset = 0.0
-        idx = 0
-        while offset < total - MIN_TAIL:
-            chunk_path = tdir / f"{idx:04d}.wav"
-            try:
-                _run(
-                    [
-                        ffmpeg,
-                        "-y",
-                        "-i",
-                        str(src),
-                        "-ss",
-                        f"{offset:.3f}",
-                        "-t",
-                        f"{max_sec}",
-                        "-vn",
-                        "-ac",
-                        str(TARGET_CHANNELS),
-                        "-ar",
-                        str(TARGET_SAMPLE_RATE),
-                        "-acodec",
-                        TARGET_CODEC,
-                        str(chunk_path),
-                    ]
-                )
-            except subprocess.CalledProcessError:
+    with wave.open(str(src), "rb") as wf:
+        params = wf.getparams()
+        rate = wf.getframerate()
+        total = wf.getnframes()
+        per_chunk = max_sec * rate
+        pos = 0
+        while pos < total - int(MIN_TAIL * rate):
+            frames = wf.readframes(per_chunk)
+            if not frames:
                 break
-            if not chunk_path.exists() or chunk_path.stat().st_size <= 44:
-                break
-            try:
-                data = _read_with_retry(chunk_path)
-            finally:
-                try:
-                    chunk_path.unlink()
-                except OSError:
-                    pass
-            yield data, offset
-            offset += stride
-            idx += 1
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as out:
+                out.setparams(params)
+                out.writeframes(frames)
+            yield buf.getvalue(), pos / rate
+            pos += per_chunk

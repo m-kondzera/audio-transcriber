@@ -22,6 +22,7 @@ class WorkerPool:
         self._concurrency = concurrency
         self._handler = handler
         self._queue: asyncio.Queue[str | object] = asyncio.Queue()
+        self._queued: set[str] = set()
         self._tasks: list[asyncio.Task[None]] = []
         self._stopping = False
 
@@ -33,6 +34,11 @@ class WorkerPool:
         if self._stopping:
             log.warning("enqueue after stop: dropping id=%s", id)
             return
+        # The sweeper re-enqueues every pending id each tick; without this
+        # the queue grows by the whole backlog every 30s while workers are busy.
+        if id in self._queued:
+            return
+        self._queued.add(id)
         self._queue.put_nowait(id)
 
     async def stop(self, *, timeout: float = 5.0) -> None:
@@ -53,6 +59,7 @@ class WorkerPool:
             id = await self._queue.get()
             if id is _STOP_SENTINEL:
                 return
+            self._queued.discard(id)
             try:
                 await self._handler(str(id))
             except Exception:

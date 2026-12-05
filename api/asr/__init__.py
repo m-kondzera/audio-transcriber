@@ -7,6 +7,7 @@ Consumers use `get(model_id)` to fetch a backend and then call
 from __future__ import annotations
 
 from .base import (
+    ASRAuthError,
     ASRBackend,
     Segment,
     TranscriptionResult,
@@ -33,6 +34,7 @@ def ids() -> list[str]:
 
 
 __all__ = [
+    "ASRAuthError",
     "ASRBackend",
     "BACKENDS",
     "Segment",

@@ -405,3 +405,37 @@ def test_upsert_translation_first_insert_requires_segments(db_url, tx_id):
             )
     finally:
         delete_transcript(db_url, tx_id)
+
+
+@requires_db
+def test_upsert_translation_insights_only_followup_keeps_segments(db_url, tx_id):
+    """The pipeline writes segments first, then insights with segments=None.
+    That second write used to fail on the NOT NULL column."""
+    db.init_pool(db_url)
+    upsert_user(db_url)
+    insert_transcript(db_url, id=tx_id, status="done")
+    try:
+        common = dict(
+            transcript_id=tx_id, target_lang="en", provider="llm", source_lang="ru",
+        )
+        db.upsert_translation(
+            **common, segments=[{"id": 0, "text": "hi"}],
+            tldr_short=None, tldr_long=None, key_point_titles=None,
+        )
+        db.upsert_translation(
+            **common, segments=None,
+            tldr_short="short", tldr_long="long", key_point_titles={0: "A"},
+        )
+        with psycopg.connect(db_url) as conn, conn.cursor() as cur:
+            cur.execute(
+                'SELECT "tldrShort", "tldrLong", "segmentsJson", "keyPointTitles" '
+                'FROM "Translation" WHERE "transcriptId"=%s',
+                (tx_id,),
+            )
+            row = cur.fetchone()
+            assert row[0] == "short"
+            assert row[1] == "long"
+            assert row[2][0]["text"] == "hi"
+            assert row[3] == {"0": "A"}
+    finally:
+        delete_transcript(db_url, tx_id)

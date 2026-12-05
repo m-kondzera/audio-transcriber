@@ -170,7 +170,17 @@ async def lifespan(app: FastAPI):
         concurrency=concurrency, handler=_job_handler
     )
     await _worker_pool.start()
-    _sweeper = sweeper_mod.Sweeper(
+    # The queue is in-process, so at boot nothing is running: any row still
+    # "processing" was orphaned by the previous process (restart, deploy,
+    # --reload). Reset them now instead of leaving them stuck for the
+    # sweeper's 5-minute stale window.
+    try:
+        orphaned = await asyncio.to_thread(db_mod.reset_stuck, 0)
+        if orphaned:
+            log.info("startup: re-queued %d orphaned jobs: %s", len(orphaned), orphaned)
+    except Exception:  # noqa: BLE001 — a DB blip must not block boot; the sweeper retries
+        log.exception("startup orphan reset failed")
+    _sweeper =sweeper_mod.Sweeper(
         db=_DBShim(),
         enqueue=lambda id: _worker_pool.enqueue(id) if _worker_pool else None,
         interval_sec=30.0,

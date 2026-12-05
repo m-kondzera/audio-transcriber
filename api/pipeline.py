@@ -324,6 +324,23 @@ async def _emit_insights(result: TranscriptionResult) -> AsyncIterator[dict]:
                "status": "error", "message": str(exc)}
 
 
+_EXHAUSTED = object()
+
+
+async def _iter_in_thread(gen) -> AsyncIterator[dict]:
+    """Drive a blocking generator from worker threads.
+
+    The translate generators make one LLM call per step. Iterating them
+    directly on the event loop froze the whole server for the length of the
+    translation — no SSE keepalives, no heartbeat, no other job, no /health.
+    """
+    while True:
+        item = await asyncio.to_thread(next, gen, _EXHAUSTED)
+        if item is _EXHAUSTED:
+            return
+        yield item
+
+
 async def _emit_translation(
     *,
     transcript_id: str,
@@ -349,10 +366,10 @@ async def _emit_translation(
             for i, s in enumerate(segments)
         ]
         translated_segments = None
-        for ev in translate_mod.translate_segments(
+        async for ev in _iter_in_thread(translate_mod.translate_segments(
             seg_dicts, provider="llm",
             source_lang=source_lang, target_lang=target_lang,
-        ):
+        )):
             if ev.get("type") == "progress":
                 total = max(1, ev.get("total", 1))
                 pct = int(ev.get("done", 0) / total * 100)
@@ -388,13 +405,13 @@ async def _emit_translation(
         translated_tldr = None
         translated_long = None
         translated_titles: dict[int, str] = {}
-        for ev in translate_mod.translate_insights(
+        async for ev in _iter_in_thread(translate_mod.translate_insights(
             provider="llm",
             source_lang=source_lang, target_lang=target_lang,
             tldr=tldr,
             tldr_long=big_summary_data.get("tldr_long"),
             key_points=key_points,
-        ):
+        )):
             if ev.get("type") == "result":
                 translated_tldr = ev.get("tldr")
                 translated_long = ev.get("tldr_long")

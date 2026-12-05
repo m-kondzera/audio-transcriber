@@ -21,6 +21,7 @@ from .base import (
     TranscriptionResult,
     Word,
     detokenize_text,
+    recognize,
     segments_from_words,
 )
 
@@ -129,7 +130,7 @@ class ParakeetBackend:
             )
             config.diarization_config.CopyFrom(diar)
 
-        response = self._svc().offline_recognize(audio_bytes, config)
+        response = recognize(self._svc(), audio_bytes, config)
 
         # Parakeet exposes language_code on WordInfo (NOT on the result), per
         # the 2026-04-17 probe. We read both — defensive for future model

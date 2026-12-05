@@ -61,10 +61,16 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1").
 # multi-section report. Override with any NIM model id (e.g.
 # "meta/llama-3.3-70b-instruct", "google/gemma-4-31b-it",
 # "qwen/qwen3-next-80b-a3b-instruct") via LLM_MODEL.
-LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-super-120b-a12b").strip()
+LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b").strip()
 # Cap on output tokens for the JSON insight calls (big_summary/chapters/highlights).
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8192"))
 # Long-form summary call gets its own bigger budget — multi-section markdown
 # can easily run 2k+ words.
 LLM_LONG_MAX_TOKENS = int(os.getenv("LLM_LONG_MAX_TOKENS", "12000"))
 INSIGHTS_AUTO = _bool("INSIGHTS_AUTO", True)
+
+# Deadlines on the external calls. Without them a stalled connection hangs a
+# worker forever (the heartbeat keeps the row "processing", so the sweeper
+# never recovers it).
+LLM_TIMEOUT_SEC = float(os.getenv("LLM_TIMEOUT_SEC", "300"))
+ASR_TIMEOUT_SEC = float(os.getenv("ASR_TIMEOUT_SEC", "180"))

@@ -73,7 +73,7 @@ async def test_enqueue_to_done(monkeypatch, db_url, tx_id):
         row = fetch_transcript(db_url, tx_id)
         assert row["status"] == "done"
         assert row["progress"] == 100
-        assert row["audioPath"] == f"audio/{tx_id}.wav"
+        assert row["audioPath"] == f"audio/{tx_id}.opus"
     finally:
         delete_transcript(db_url, tx_id)
 

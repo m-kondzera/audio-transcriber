@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Iterable, Iterator
 
@@ -9,6 +10,24 @@ from .translators.base import BackendError, TranslateItem, TranslationBackend
 
 
 MAX_BATCH_CHARS = 3500
+# Batches are independent LLM round trips; run a few at once. Sequentially
+# the translation step dominated the whole job (minutes for a short clip).
+BATCH_CONCURRENCY = 4
+
+
+def _translate_batches(
+    backend: TranslationBackend,
+    batches: list[list[TranslateItem]],
+    source_lang: str,
+    target_lang: str,
+) -> Iterator[tuple[list[TranslateItem], list[TranslateItem]]]:
+    """Yield ``(batch, translated)`` in input order, translating up to
+    ``BATCH_CONCURRENCY`` batches at a time."""
+    with ThreadPoolExecutor(max_workers=BATCH_CONCURRENCY) as pool:
+        results = pool.map(
+            lambda b: backend.translate_batch(b, source_lang, target_lang), batches
+        )
+        yield from zip(batches, results)
 
 
 @dataclass
@@ -61,8 +80,9 @@ def translate_segments(
     try:
         translated: dict[int, TranslateItem] = {}
         done_count = 0
-        for batch in batches:
-            result = backend.translate_batch(batch, source_lang, target_lang)
+        for batch, result in _translate_batches(
+            backend, batches, source_lang, target_lang
+        ):
             for r in result:
                 translated[r.id] = r
             done_count += len(batch)
@@ -109,15 +129,19 @@ def translate_insights(
     yield {"type": "progress", "done": 0, "total": total}
     try:
         by_id: dict[int, TranslateItem] = {}
-        for batch in make_batches(items):
-            for r in backend.translate_batch(batch, source_lang, target_lang):
+        for batch, result in _translate_batches(
+            backend, make_batches(items), source_lang, target_lang
+        ):
+            for r in result:
                 by_id[r.id] = r
             done += len(batch)
             yield {"type": "progress", "done": done, "total": total}
 
         para_by_id: dict[int, TranslateItem] = {}
-        for batch in make_batches(para_items):
-            for r in backend.translate_batch(batch, source_lang, target_lang):
+        for batch, result in _translate_batches(
+            backend, make_batches(para_items), source_lang, target_lang
+        ):
+            for r in result:
                 para_by_id[r.id] = r
             done += len(batch)
             yield {"type": "progress", "done": done, "total": total}
