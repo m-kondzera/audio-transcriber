@@ -159,7 +159,7 @@ export function LibraryView({
   }, [router]);
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col min-h-0">
       <LibraryHeader count={sorted.length} folderName={folderName} />
 
       <LibraryToolbar
@@ -176,7 +176,7 @@ export function LibraryView({
         onNew={() => setNewOpen(true)}
       />
 
-      <section className="flex-1 p-6 pb-32 lg:p-8">
+      <section className="flex-1 min-h-0 overflow-y-auto p-6 pb-32 lg:p-8">
         {sorted.length === 0 ? (
           <EmptyState />
         ) : view === "cards" ? (
