@@ -5,6 +5,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# yt-dlp needs a JavaScript runtime to solve YouTube's player challenges.
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 WORKDIR /app
 
 COPY api/requirements.txt /app/api/requirements.txt

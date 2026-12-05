@@ -11,6 +11,8 @@ from typing import Callable
 
 import yt_dlp
 
+from . import settings
+
 
 def download(
     url: str,
@@ -58,6 +60,9 @@ def download(
             "youtube": {"player_client": ["mweb", "tv", "ios", "android", "web"]},
         },
     }
+
+    if settings.YTDLP_COOKIES and Path(settings.YTDLP_COOKIES).is_file():
+        ydl_opts["cookiefile"] = settings.YTDLP_COOKIES
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)

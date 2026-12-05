@@ -37,6 +37,12 @@ STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 # bare local dev keeps working.
 API_TOKEN = os.getenv("API_TOKEN", "").strip()
 
+# Optional Netscape cookies file for yt-dlp. YouTube refuses anonymous
+# requests from datacenter IPs ("Sign in to confirm you're not a bot"); a
+# signed-in session gets past that. Must be writable: yt-dlp saves rotated
+# cookies back to it. Ignored when the file does not exist.
+YTDLP_COOKIES = os.getenv("YTDLP_COOKIES", "").strip()
+
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
 RIVA_SERVER = os.getenv("RIVA_SERVER", "grpc.nvcf.nvidia.com:443").strip()
 

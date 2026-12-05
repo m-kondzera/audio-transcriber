@@ -10,7 +10,7 @@ grpcio>=1.67
 ffmpeg-python>=0.2
 imageio-ffmpeg>=0.5
 
-yt-dlp>=2025.1
+yt-dlp[default]>=2025.1
 
 openai>=1.40
 

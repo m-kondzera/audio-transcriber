@@ -24,6 +24,11 @@ export async function signupWithPassword(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  // Self-hosted deploys can close registration once their accounts exist.
+  if (process.env.ALLOW_SIGNUP === "false") {
+    return { error: "Sign-ups are disabled on this server." };
+  }
+
   const parsed = signupSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
