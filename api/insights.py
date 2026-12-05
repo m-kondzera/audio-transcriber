@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 from . import settings
 from .asr import Segment
 from .lang import normalize_lang
-from .llm import get_client, strip_code_fence
+from .llm import get_client, reasoning_kwargs, strip_code_fence
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +56,7 @@ def _chat(
         ],
         "temperature": temperature,
         "max_tokens": max_tokens if max_tokens is not None else settings.LLM_MAX_TOKENS,
+        **reasoning_kwargs(),
     }
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}

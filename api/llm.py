@@ -25,6 +25,13 @@ def get_client() -> OpenAI:
     )
 
 
+def reasoning_kwargs() -> dict:
+    """Extra chat-completion arguments controlling model reasoning."""
+    if not settings.LLM_REASONING_EFFORT:
+        return {}
+    return {"reasoning_effort": settings.LLM_REASONING_EFFORT}
+
+
 def strip_code_fence(raw: str, *tags: str) -> str:
     """Strip the Markdown code fence some models wrap around output despite
     instructions. ``tags`` are language labels to drop after the fence

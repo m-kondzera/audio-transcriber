@@ -5,7 +5,7 @@ import json
 from pydantic import BaseModel, ValidationError
 
 from .. import settings
-from ..llm import get_client, strip_code_fence
+from ..llm import get_client, reasoning_kwargs, strip_code_fence
 from .base import BackendError, TranslateItem
 
 
@@ -119,6 +119,7 @@ class LLMBackend:
             temperature=0.2,
             max_tokens=settings.LLM_MAX_TOKENS,
             response_format={"type": "json_object"},
+            **reasoning_kwargs(),
         )
         return resp.choices[0].message.content or ""
 

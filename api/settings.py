@@ -68,6 +68,11 @@ LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "8192"))
 # can easily run 2k+ words.
 LLM_LONG_MAX_TOKENS = int(os.getenv("LLM_LONG_MAX_TOKENS", "12000"))
 INSIGHTS_AUTO = _bool("INSIGHTS_AUTO", True)
+# The default model reasons before answering. Left on, a long summary of a
+# Russian transcript spent its whole 12k-token budget (two minutes) on
+# reasoning and returned no text. Set to an empty string for a model that
+# rejects the parameter.
+LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "none").strip()
 
 # Deadlines on the external calls. Without them a stalled connection hangs a
 # worker forever (the heartbeat keeps the row "processing", so the sweeper
